@@ -6,6 +6,8 @@ import { DISPLAY_MODES, type DisplayMode, type Palette } from "@/lib/display-mod
 type ModeCardsProps = {
   mode: DisplayMode;
   palette: Palette;
+  /** `true` quando uma paleta do grupo está no tema escuro (muda a amostra do cartão Calmo). */
+  dark: boolean;
   onPick: (mode: DisplayMode) => void;
 };
 
@@ -13,13 +15,13 @@ type ModeCardsProps = {
  * Os 5 cartões de modo. Cada cartão é desenhado com as cores DO SEU modo (cores fixas),
  * para a pessoa ver como fica antes de escolher. São rádios de verdade: setas trocam a opção.
  */
-export function ModeCards({ mode, palette, onPick }: ModeCardsProps) {
+export function ModeCards({ mode, palette, dark, onPick }: ModeCardsProps) {
   return (
     <fieldset className="m-0 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3 border-0 p-0">
       <legend className="visually-hidden">Escolha o modo</legend>
       {DISPLAY_MODES.map((id) => {
         const info = MODE_CATALOG[id];
-        const swatch = getModeSwatch(id, palette);
+        const swatch = getModeSwatch(id, palette, dark);
         const checked = id === mode;
         return (
           <label

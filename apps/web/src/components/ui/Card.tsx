@@ -28,6 +28,8 @@ export function Card({ as, size = "lg", padding = "md", className, ...props }: C
         paddings[padding],
         className,
       )}
+      // A densidade "Compacta" (Configurações → Aparência) diminui este espaço pelo tokens.css.
+      data-pad={padding === "none" ? undefined : padding}
       {...props}
     />
   );

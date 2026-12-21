@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DISPLAY_MODES, PALETTES } from "./display-modes";
+import { ALL_PALETTES, DISPLAY_MODES, GROUP_PALETTES, PALETTES } from "./display-modes";
 import {
   MODE_CATALOG,
   PALETTE_CATALOG,
@@ -10,9 +10,18 @@ import {
 } from "./display-catalog";
 
 describe("catálogo de modos e paletas", () => {
-  it("tem os 5 modos e as 4 paletas", () => {
+  it("tem os 5 modos, as 4 paletas do protótipo e as 5 do grupo", () => {
     for (const mode of DISPLAY_MODES) expect(MODE_CATALOG[mode].id).toBe(mode);
-    for (const palette of PALETTES) expect(PALETTE_CATALOG[palette].id).toBe(palette);
+    expect(PALETTES).toHaveLength(4);
+    expect(GROUP_PALETTES).toHaveLength(5);
+    for (const palette of ALL_PALETTES) expect(PALETTE_CATALOG[palette].id).toBe(palette);
+  });
+
+  it("as paletas do grupo têm amostra clara e escura", () => {
+    expect(getModeSwatch("calmo", "floresta").accent).toBe("#31563C");
+    expect(getModeSwatch("calmo", "floresta", true).bg).toBe("#141B17");
+    expect(getModeSwatch("calmo", "padrao", true).bg).toBe("#EDEDED");
+    expect(getModeChanges("calmo", "floresta")[0]?.text).toContain("app do grupo");
   });
 
   it("cada modo explica 5 coisas que mudam", () => {

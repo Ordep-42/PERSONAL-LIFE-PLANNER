@@ -6,7 +6,13 @@
  * (cada cartão mostra a cor do seu modo, mesmo quando outro modo está ligado).
  * As cores que o app usa de verdade ficam em styles/tokens.css.
  */
-import { MODE_LABEL, PALETTE_LABEL, type DisplayMode, type Palette } from "@/lib/display-modes";
+import {
+  MODE_LABEL,
+  PALETTE_LABEL,
+  isGroupPalette,
+  type DisplayMode,
+  type Palette,
+} from "@/lib/display-modes";
 
 /** Cores de amostra de um cartão de modo. */
 export type ModeSwatch = {
@@ -249,7 +255,44 @@ export type PaletteInfo = {
   t30: string;
   /** Como o cartão do modo Calmo fica com esta paleta. */
   swatch: ModeSwatch;
+  /** Só nas paletas do grupo: como o cartão do Calmo fica no tema escuro. */
+  swatchDark?: ModeSwatch;
 };
+
+/** Cores de um cartão de paleta do grupo: fundo claro, cor principal e cor suave. */
+function groupPalette(
+  id: Palette,
+  primary: string,
+  pale: string,
+  primaryDark: string,
+  paleDark: string,
+): PaletteInfo {
+  return {
+    id,
+    name: PALETTE_LABEL[id],
+    c60: "#F6F8F5",
+    c30: primary,
+    c10: pale,
+    t60: "#34463A",
+    t30: "#FFFFFF",
+    swatch: {
+      bg: "#F6F8F5",
+      surface: "#FFFFFF",
+      text: "#34463A",
+      accent: primary,
+      line: "#E7ECE5",
+      third: pale,
+    },
+    swatchDark: {
+      bg: "#141B17",
+      surface: "#1E2922",
+      text: "#E2EAE2",
+      accent: primaryDark,
+      line: "#344238",
+      third: paleDark,
+    },
+  };
+}
 
 export const PALETTE_CATALOG: Record<Palette, PaletteInfo> = {
   padrao: {
@@ -320,6 +363,13 @@ export const PALETTE_CATALOG: Record<Palette, PaletteInfo> = {
       third: "#FF4FA3",
     },
   },
+  // Paletas do app do grupo. As cores são as mesmas do tokens.css.
+  floresta: groupPalette("floresta", "#31563C", "#E9F1E9", "#9BC5A2", "#293B2E"),
+  salvia: groupPalette("salvia", "#5B7562", "#EDF2EC", "#A9C4B0", "#2A382E"),
+  sereno: groupPalette("sereno", "#41677A", "#E8F0F4", "#9CC3D6", "#26363D"),
+  terracota: groupPalette("terracota", "#8C6450", "#F3EBE5", "#DBB5A1", "#3A2F29"),
+  // Na personalizada, a tela troca c30 e c10 pelas cores que a pessoa escolheu.
+  personalizada: groupPalette("personalizada", "#31563C", "#E9F1E9", "#9BC5A2", "#293B2E"),
 };
 
 /** Os 3 códigos de cor da paleta, como aparecem no cartão. Ex.: "EDEDED · 141414 · DCF56E". */
@@ -328,9 +378,14 @@ export function paletteHexText(palette: Palette): string {
   return [info.c60, info.c30, info.c10].map((hex) => hex.slice(1)).join(" · ");
 }
 
-/** Cores de amostra do cartão de um modo. O cartão do Calmo acompanha a paleta escolhida. */
-export function getModeSwatch(mode: DisplayMode, palette: Palette): ModeSwatch {
-  return mode === "calmo" ? PALETTE_CATALOG[palette].swatch : MODE_CATALOG[mode].swatch;
+/**
+ * Cores de amostra do cartão de um modo. O cartão do Calmo acompanha a paleta escolhida
+ * (e, nas paletas do grupo, o tema claro ou escuro).
+ */
+export function getModeSwatch(mode: DisplayMode, palette: Palette, dark = false): ModeSwatch {
+  if (mode !== "calmo") return MODE_CATALOG[mode].swatch;
+  const info = PALETTE_CATALOG[palette];
+  return dark && info.swatchDark ? info.swatchDark : info.swatch;
 }
 
 /** Texto do chip ao lado do título "Paleta de cores". */
@@ -347,6 +402,15 @@ export function getPaletteNote(mode: DisplayMode, palette: Palette): string {
 export function getModeChanges(mode: DisplayMode, palette: Palette): readonly ModeChange[] {
   const changes = MODE_CATALOG[mode].changes;
   if (mode !== "calmo" || palette === "padrao") return changes;
+  if (isGroupPalette(palette)) {
+    return [
+      {
+        topic: "Cores",
+        text: `Paleta ${PALETTE_CATALOG[palette].name}, do app do grupo: fundo verde-claro (ou escuro), cor principal nos botões e no que é agora, cor suave nos selos.`,
+      },
+      ...changes.slice(1),
+    ];
+  }
   return [
     {
       topic: "Cores",

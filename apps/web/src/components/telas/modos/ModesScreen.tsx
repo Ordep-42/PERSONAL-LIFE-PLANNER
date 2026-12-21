@@ -4,7 +4,10 @@ import Link from "next/link";
 import { PageShell } from "@/components/layout/PageShell";
 import { PageHeader } from "@/components/ui";
 import { MODE_CATALOG, getModeChanges, getPaletteNote } from "@/lib/display-catalog";
+import { PALETTES, isGroupPalette } from "@/lib/display-modes";
+import { useSystemDark } from "@/lib/hooks/useSystemDark";
 import { useDisplayStore } from "@/lib/store/display";
+import { GroupPalettes } from "./GroupPalettes";
 import { ModeCards } from "./ModeCards";
 import { ModeChanges } from "./ModeChanges";
 import { PaletteCards } from "./PaletteCards";
@@ -21,6 +24,15 @@ export function ModesScreen() {
   const palette = useDisplayStore((s) => s.palette);
   const setMode = useDisplayStore((s) => s.setMode);
   const setPalette = useDisplayStore((s) => s.setPalette);
+  const scheme = useDisplayStore((s) => s.scheme);
+  const setScheme = useDisplayStore((s) => s.setScheme);
+  const customPrimary = useDisplayStore((s) => s.customPrimary);
+  const customPale = useDisplayStore((s) => s.customPale);
+  const setCustomColors = useDisplayStore((s) => s.setCustomColors);
+  const systemDark = useSystemDark();
+  // Só as paletas do grupo têm tema escuro. No "Automático", vale o tema do sistema.
+  const dark =
+    isGroupPalette(palette) && (scheme === "escuro" || (scheme === "auto" && systemDark));
   const info = MODE_CATALOG[mode];
 
   return (
@@ -36,7 +48,7 @@ export function ModesScreen() {
         description="Cada pessoa escolhe o seu modo padrão e pode trocar a qualquer hora. A troca muda cores, quantidade de coisas na tela, sons e avisos."
       />
 
-      <ModeCards mode={mode} palette={palette} onPick={setMode} />
+      <ModeCards mode={mode} palette={palette} dark={dark} onPick={setMode} />
 
       <section aria-label="Paleta de cores" className="flex flex-col gap-3.5">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -56,8 +68,36 @@ export function ModesScreen() {
             {getPaletteNote(mode, palette)}
           </span>
         </div>
-        <PaletteCards palette={palette} onPick={setPalette} />
+        <PaletteCards
+          palettes={PALETTES}
+          legend="Escolha a paleta"
+          stripLabels={["60", "30"]}
+          palette={palette}
+          onPick={setPalette}
+        />
       </section>
+
+      <GroupPalettes
+        mode={mode}
+        palette={palette}
+        scheme={scheme}
+        customPrimary={customPrimary}
+        customPale={customPale}
+        onPickPalette={setPalette}
+        onPickScheme={setScheme}
+        onPickCustom={setCustomColors}
+      />
+
+      <p className="text-muted text-[15px]">
+        Tamanho do texto, densidade e fonte ficam em{" "}
+        <Link
+          href="/configuracoes"
+          className="text-ink inline-flex min-h-11 items-center underline"
+        >
+          Configurações
+        </Link>
+        .
+      </p>
 
       <div className="flex flex-wrap items-start gap-6">
         <TodayPreview preview={info.preview} />

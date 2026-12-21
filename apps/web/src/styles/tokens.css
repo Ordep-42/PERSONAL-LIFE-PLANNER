@@ -2,7 +2,8 @@
  * tokens.css · as "variáveis de design" do Personal Life Planner.
  *
  * Como funciona:
- * - O <html> recebe dois atributos: data-mode (modo de tela) e data-palette (paleta de cores).
+ * - O <html> recebe data-mode (modo de tela) e data-palette (paleta de cores), e também
+ *   data-scheme (claro ou escuro, só para as paletas do grupo), data-density e data-font.
  * - Cada bloco abaixo troca o valor das variáveis para aquele modo ou paleta.
  * - Os componentes nunca usam cor fixa: usam as variáveis (pelo Tailwind: bg-surface, text-ink...).
  *
@@ -96,7 +97,14 @@
 [data-mode="baixo"],
 [data-mode="calmo"][data-palette="noturno"],
 [data-mode="calmo"][data-palette="marinho"],
-[data-mode="calmo"][data-palette="grafite"] {
+[data-mode="calmo"][data-palette="grafite"],
+[data-mode="calmo"]:is(
+  [data-palette="floresta"],
+  [data-palette="salvia"],
+  [data-palette="sereno"],
+  [data-palette="terracota"],
+  [data-palette="personalizada"]
+) {
   --surface-2: color-mix(in srgb, var(--text) 5%, var(--surface));
   --chip: color-mix(in srgb, var(--text) 8%, var(--surface));
   --text-2: color-mix(in srgb, var(--text) 84%, var(--surface));
@@ -239,6 +247,157 @@
   --on-cta: #2b2b30;
   --hi: #ff4fa3;
   --on-hi: #2b2b30;
+}
+
+/*
+ * ---------- Paletas do grupo ----------
+ * Vieram do app do grupo (repositório PERSONAL-LIFE-PLANNER, versão V3). O tema original de lá
+ * é o "Verde-floresta". Cada paleta tem uma cor principal e uma cor suave:
+ *   --g-primary       cor principal (botões, blocos e o que é agora)
+ *   --g-pale          cor suave (selos e fundos de apoio)
+ *   --g-primary-dark  cor principal no tema escuro (mais clara, para aparecer no fundo escuro)
+ *   --g-pale-dark     cor suave no tema escuro
+ *
+ * Duas diferenças para o app do grupo, por causa da regra de contraste 4,5:1 do projeto:
+ * - o texto de apoio (--muted) é mais escuro que o #89958b de lá;
+ * - Sálvia e Terracota usam a cor principal um pouco mais escura (lá: #617b68 e #956b55).
+ */
+[data-palette="floresta"] {
+  --g-primary: #31563c;
+  --g-pale: #e9f1e9;
+  --g-primary-dark: #9bc5a2;
+  --g-pale-dark: #293b2e;
+}
+
+[data-palette="salvia"] {
+  --g-primary: #5b7562;
+  --g-pale: #edf2ec;
+  --g-primary-dark: #a9c4b0;
+  --g-pale-dark: #2a382e;
+}
+
+[data-palette="sereno"] {
+  --g-primary: #41677a;
+  --g-pale: #e8f0f4;
+  --g-primary-dark: #9cc3d6;
+  --g-pale-dark: #26363d;
+}
+
+[data-palette="terracota"] {
+  --g-primary: #8c6450;
+  --g-pale: #f3ebe5;
+  --g-primary-dark: #dbb5a1;
+  --g-pale-dark: #3a2f29;
+}
+
+/* Personalizada: --g-primary, --g-pale e --g-on-primary chegam pelo <html> (ver display-apply.ts). */
+[data-palette="personalizada"] {
+  --g-primary: #31563c;
+  --g-pale: #e9f1e9;
+  --g-primary-dark: color-mix(in srgb, var(--g-primary) 45%, #ffffff);
+  --g-pale-dark: color-mix(in srgb, var(--g-primary) 22%, #1e2922);
+}
+
+/* Tema claro das paletas do grupo. */
+[data-mode="calmo"]:is(
+  [data-palette="floresta"],
+  [data-palette="salvia"],
+  [data-palette="sereno"],
+  [data-palette="terracota"],
+  [data-palette="personalizada"]
+) {
+  --bg: #f6f8f5;
+  --surface: #ffffff;
+  --text: #34463a;
+  --muted: #5c6b5f;
+  --line: #e7ece5;
+  --accent: var(--g-primary);
+  --on-accent: var(--g-on-primary, #ffffff);
+  --cta: var(--g-primary);
+  --on-cta: var(--g-on-primary, #ffffff);
+  --hi: var(--g-primary);
+  --on-hi: var(--g-on-primary, #ffffff);
+  --surface-2: color-mix(in srgb, var(--g-pale) 60%, var(--surface));
+  --chip: var(--g-pale);
+}
+
+/* Tema escuro das paletas do grupo. */
+[data-mode="calmo"][data-scheme="escuro"]:is(
+    [data-palette="floresta"],
+    [data-palette="salvia"],
+    [data-palette="sereno"],
+    [data-palette="terracota"],
+    [data-palette="personalizada"]
+  ) {
+  --bg: #141b17;
+  --surface: #1e2922;
+  --text: #e2eae2;
+  --muted: #9aa99c;
+  --line: #344238;
+  --accent: var(--g-primary-dark);
+  --on-accent: #141b17;
+  --cta: var(--g-primary-dark);
+  --on-cta: #141b17;
+  --hi: var(--g-primary-dark);
+  --on-hi: #141b17;
+  --surface-2: color-mix(in srgb, var(--text) 5%, var(--surface));
+  --chip: var(--g-pale-dark);
+  --sh-card: 0 1px 2px rgba(0, 0, 0, 0.2), 0 10px 30px rgba(0, 0, 0, 0.25);
+  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
+/*
+ * ---------- Fonte, tamanho e densidade (Configurações → Aparência) ----------
+ * Também vieram do app do grupo. A fonte escolhida vale em todos os modos de tela;
+ * "padrao" não muda nada (cada modo usa a sua fonte).
+ */
+[data-font="inter"] {
+  --font-body: var(--font-inter);
+}
+
+[data-font="atkinson"] {
+  --font-body: var(--font-atkinson);
+}
+
+[data-font="arial"] {
+  --font-body: Arial, Helvetica;
+}
+
+[data-font="georgia"] {
+  --font-body: Georgia, "Times New Roman", serif;
+}
+
+[data-font="sistema"] {
+  --font-body: system-ui;
+}
+
+/* Tamanho: aumenta ou diminui o conteúdo da tela inteiro (texto, botões e espaços juntos). */
+.content-zoom {
+  zoom: var(--ui-zoom, 1);
+}
+
+/* Densidade compacta: menos espaço dentro dos cartões e entre as seções. Os botões não diminuem. */
+[data-density="compacta"] [data-pad="sm"] {
+  padding: 14px;
+}
+
+[data-density="compacta"] [data-pad="md"] {
+  padding: 16px 20px;
+}
+
+[data-density="compacta"] [data-pad="lg"] {
+  padding: 18px;
+}
+
+[data-density="compacta"] #conteudo {
+  gap: 16px;
+}
+
+@media (min-width: 48rem) {
+  [data-density="compacta"] #conteudo {
+    padding: 24px 32px;
+  }
 }
 
 /* ---------- Movimento ---------- */
