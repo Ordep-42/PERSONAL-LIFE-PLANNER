@@ -6,14 +6,19 @@ import { PageShell } from "@/components/layout/PageShell";
 import { StatusNotice } from "@/components/ui/StatusNotice";
 import { Button, PageHeader } from "@/components/ui";
 import { useAcademicStore } from "@/lib/store/academic";
+import { AcademicTabs } from "./AcademicTabs";
 import { AssessmentsPanel } from "./AssessmentsPanel";
 import { CourseCards } from "./CourseCards";
+import { GradesSection } from "./GradesSection";
 import { QuizPanel } from "./QuizPanel";
 import { TutorPanel } from "./TutorPanel";
+import { COURSE_NAME_FIELD_ID } from "./UserCoursesPanel";
 
 /**
  * Tela Acadêmico (DESIGN.md 5.6). Escolher uma disciplina nos cartões do topo
  * troca o tutor e os simulados que aparecem embaixo.
+ * Mais abaixo fica "Disciplinas e notas" (veio do app do grupo): as disciplinas e as
+ * avaliações que a pessoa cadastra, com peso, nota e média ponderada.
  */
 export function AcademicScreen() {
   const selectedId = useAcademicStore((s) => s.selectedCourseId);
@@ -39,13 +44,18 @@ export function AcademicScreen() {
             </Button>
             <Button
               size="sm"
-              onClick={() => setNotice("Criar disciplina entra na Fase 3. Estas são de exemplo.")}
+              onClick={() => {
+                // Leva para o formulário "Suas disciplinas", mais abaixo nesta tela.
+                setNotice("");
+                document.getElementById(COURSE_NAME_FIELD_ID)?.focus();
+              }}
             >
               + Disciplina
             </Button>
           </>
         }
       />
+      <AcademicTabs />
       <StatusNotice message={notice} />
 
       <CourseCards courses={courses} selectedId={course.id} onSelect={selectCourse} />
@@ -57,6 +67,8 @@ export function AcademicScreen() {
           <AssessmentsPanel assessments={assessments} />
         </div>
       </div>
+
+      <GradesSection />
     </PageShell>
   );
 }
