@@ -82,6 +82,21 @@ pnpm dev         # sobe o app em http://localhost:3000
 Na **Fase 1** (protótipo funcional) o app usa só dados de exemplo. **Não precisa de Docker, banco nem `.env`.**
 Quando for usar o Docker (Fase 2 em diante): `cp .env.example .env` e depois `pnpm infra:up`.
 
+### Mostrar o app para outra pessoa da mesma rede
+
+Com o `pnpm dev` rodando, quem está na **mesma rede** (mesmo Wi-Fi ou mesmo cabo) abre o app pelo IP desta máquina, não por `localhost`:
+
+1. Descubra o IP desta máquina: `hostname -I` (o primeiro número, por exemplo `192.168.0.25`).
+2. A outra pessoa abre `http://ESSE-IP:3000` no navegador dela.
+
+O que saber:
+
+- `localhost` significa "esta própria máquina". Por isso o link `http://localhost:3000` só funciona para quem está rodando o app.
+- O IP pode mudar quando a máquina reinicia ou troca de rede. Se o link parar de abrir, rode `hostname -I` de novo.
+- Não há login ainda (Fase 2): qualquer pessoa da rede que tiver o endereço consegue abrir. Cada pessoa vê os dados de exemplo e o que ela mesma criar no navegador dela; ninguém vê os dados do navegador de outra pessoa.
+- Pelo IP o endereço é `http`, não `https`. Por regra dos navegadores, duas coisas não funcionam assim: a notificação do navegador (Notificações) e o uso sem rede (PWA).
+- O app sai do ar quando o `pnpm dev` é parado ou a máquina é desligada.
+
 ### Estrutura de pastas
 
 | Pasta | O que tem |

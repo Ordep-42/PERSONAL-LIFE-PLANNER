@@ -119,5 +119,15 @@ export const useWorkspaceStore = registerPersistedStore(
 
 /** Gera um id novo para um registro. Chame só dentro de uma ação (clique), nunca ao desenhar a tela. */
 export function newId(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+  return `${prefix}-${randomHex()}`;
+}
+
+/**
+ * Oito caracteres aleatórios.
+ * Não usa crypto.randomUUID porque o navegador só oferece essa função em https ou em localhost.
+ * Quem abre o app pelo IP da rede (http://192.168...) ficaria sem conseguir criar nada.
+ */
+function randomHex(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
