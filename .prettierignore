@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+build
+dist
+coverage
+pnpm-lock.yaml
+docs/prototipo
+playwright-report
+test-results
+next-env.d.ts
+
+# textos em Markdown ficam como foram escritos (o README começa com o texto do grupo, sem alterar)
+*.md

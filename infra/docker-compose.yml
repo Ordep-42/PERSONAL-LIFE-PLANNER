@@ -1,0 +1,111 @@
+# Serviços de apoio do Personal Life Planner para rodar na sua máquina.
+#
+# Ligar:    pnpm infra:up
+# Desligar: pnpm infra:down
+#
+# Na Fase 1 o app NÃO usa nenhum destes serviços (os dados são de exemplo).
+# Eles passam a ser usados a partir da Fase 2.
+#
+# "profiles": serviços com um perfil só sobem quando você pede.
+#   IA (Ollama):          docker compose --project-directory . -f infra/docker-compose.yml --profile ia up -d
+#   Arquivos (S3 local):  docker compose --project-directory . -f infra/docker-compose.yml --profile arquivos up -d
+#
+# As senhas e portas vêm do arquivo .env da raiz do projeto (copie do .env.example).
+# Se o .env não existir, valem os valores padrão escritos depois de ":-" em cada linha.
+
+name: planner
+
+services:
+  # Banco de dados principal. A imagem já vem com a extensão pgvector (busca da IA).
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-planner}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-planner_dev_senha}
+      POSTGRES_DB: ${POSTGRES_DB:-planner}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - planner_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-planner} -d ${POSTGRES_DB:-planner}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Fila de tarefas e agendamentos (BullMQ usa o Redis).
+  redis:
+    image: redis:8.8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - planner_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Caixa de e-mail de teste: os e-mails do app aparecem em http://localhost:8025 e não saem da máquina.
+  mailpit:
+    image: axllent/mailpit:v1.35
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025" # por onde o app envia (SMTP)
+      - "${MAILPIT_UI_PORT:-8025}:8025" # tela para ler os e-mails
+    volumes:
+      - planner_mailpit:/data
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: 500
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Armazenamento de arquivos compatível com S3 (PDFs, áudios, imagens). Entra na Fase 4.
+  #
+  # ATENÇÃO: o CLAUDE.md define MinIO, mas a imagem oficial "minio/minio" foi retirada do
+  # Docker Hub (conferido em 21/12/2026). Este serviço usa o RustFS (compatível com S3,
+  # licença Apache 2.0) como opção PROVISÓRIA e AINDA NÃO TESTADA. A decisão final é do grupo.
+  # Por isso ele fica no perfil "arquivos" e não sobe por padrão.
+  storage:
+    profiles: ["arquivos"]
+    image: rustfs/rustfs:1.1.0
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-planner}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-planner_dev_senha}
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "${S3_PORT:-9000}:9000" # API S3
+      - "${S3_CONSOLE_PORT:-9001}:9001" # console (tela de administração)
+    volumes:
+      - planner_storage:/data
+
+  # IA local (modelo de linguagem e embeddings). Entra na Fase 5.
+  ollama:
+    profiles: ["ia"]
+    image: ollama/ollama:0.40.25
+    restart: unless-stopped
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - planner_ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+# Volumes nomeados: os dados continuam guardados mesmo se o contêiner for apagado.
+volumes:
+  planner_postgres:
+  planner_redis:
+  planner_mailpit:
+  planner_storage:
+  planner_ollama:

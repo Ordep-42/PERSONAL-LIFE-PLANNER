@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Planner · Histórico</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EDEDED}
+a{color:#141414}a:hover{color:#000000}
+button,input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 1000px; font-family: 'Geist', system-ui, sans-serif; color: #141414; display: flex; flex-wrap: wrap; background: #EDEDED; position: relative; padding-left: 112px; box-sizing: border-box">
+  <div style="position: absolute; left: 16px; top: 16px; z-index: 10">
+    <dc-import name="Sidebar" active="historico" hint-size="80px,860px"></dc-import>
+  </div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 40px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+    <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div>
+        <div style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #5E5E5E">Só você vê isto · o grupo vê apenas seu status</div>
+        <h1 style="margin: 6px 0 0; font-size: 34px; font-weight: 600; letter-spacing: -0.02em">Histórico</h1>
+      </div>
+      <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #D9D9D9; background: #FFFFFF; color: #141414; font-size: 14px; cursor: pointer">Exportar semana</button>
+    </header>
+
+    <section aria-label="Resumo da semana" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px">
+      <sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+        <div style="background: #FFFFFF; border: 1px solid #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); border-radius: 20px; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #5E5E5E">{{s.k}}</span>
+          <span style="font-size: 48px; font-weight: 300; letter-spacing: -0.04em; line-height: 1">{{s.v}}</span>
+          <span style="font-size: 13px; color: #5E5E5E">{{s.sub}}</span>
+        </div>
+      </sc-for>
+    </section>
+
+    <div role="group" aria-label="Filtrar" style="display: flex; flex-wrap: wrap; gap: 8px">
+      <sc-for list="{{filters}}" as="f" hint-placeholder-count="6">
+        <button type="button" onClick="{{f.pick}}" aria-pressed="{{f.on}}" style="min-height: 40px; padding: 0 16px; border-radius: 999px; border: {{f.bd}}; background: {{f.bg}}; color: {{f.fg}}; font-size: 14px; cursor: pointer">{{f.label}}</button>
+      </sc-for>
+    </div>
+
+    <section aria-label="Linha do tempo" style="background: #FFFFFF; border: 1px solid #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); border-radius: 20px; padding: 8px 28px 20px">
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+        <div style="padding-top: 18px">
+          <div style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #5E5E5E; padding-bottom: 6px">{{g.day}}</div>
+          <sc-for list="{{g.items}}" as="it" hint-placeholder-count="4">
+            <div style="display: flex; gap: 16px; align-items: center; padding: 12px 0; border-top: 1px solid #EFEFEF">
+              <span style="width: 48px; flex-shrink: 0; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; color: #5E5E5E">{{it.time}}</span>
+              <span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: {{it.dot}}; border: {{it.dbd}}; box-sizing: border-box"></span>
+              <span style="flex: 1; min-width: 0; font-size: 15px; line-height: 1.4">{{it.t}}</span>
+              <span style="font-size: 12px; padding: 3px 10px; border-radius: 999px; background: #F0F0F0; white-space: nowrap">{{it.where}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+      <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+        <div style="padding: 28px 0 8px; font-size: 15px; color: #5E5E5E">Nada deste tipo nestes dias.</div>
+      </sc-if>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { f: 'tudo' }; }
+  renderVals() {
+    const f = this.state.f;
+    const dot = { tarefa: ['#141414', '0'], estudo: ['#DCF56E', '1px solid #141414'], foco: ['transparent', '2px solid #141414'], habito: ['#8C8C8C', '0'], arquivo: ['#FFFFFF', '1.5px solid #8C8C8C'] };
+    const I = (time, k, t, where) => ({ time, k, t, where });
+    const raw = [
+      { day: 'Hoje · domingo, 20', items: [
+        I('14:00', 'estudo', 'Começou o simulado de Redes (20 questões)', 'Acadêmico'),
+        I('11:20', 'arquivo', 'Anotou 3 trechos na Apostila de Redes, p. 42', 'Biblioteca'),
+        I('10:41', 'foco', 'Concluiu o pomodoro 2 de 3 · 25 min', 'Foco'),
+        I('08:55', 'habito', 'Marcou "Caminhada de manhã"', 'Hábitos')
+      ] },
+      { day: 'Ontem · sábado, 19', items: [
+        I('16:10', 'tarefa', 'Moveu "Revisar capítulo 2" para Fazendo', 'Projetos'),
+        I('15:45', 'tarefa', 'Concluiu "Orientação"', 'Calendário'),
+        I('11:30', 'foco', 'Bloco de 50 min sem interrupção', 'Foco'),
+        I('10:02', 'estudo', 'Gerou 12 flashcards de Metodologia', 'Acadêmico'),
+        I('09:15', 'arquivo', 'Importou "Anotações da aula 12" do Samsung Notes', 'Biblioteca')
+      ] }
+    ];
+    const keep = (it) => f === 'tudo' || it.k === f;
+    const groups = raw.map((g) => ({ day: g.day, items: g.items.filter(keep).map((it) => ({ ...it, dot: dot[it.k][0], dbd: dot[it.k][1] })) })).filter((g) => g.items.length);
+    const filters = [['tudo', 'Tudo'], ['tarefa', 'Tarefas'], ['estudo', 'Estudo'], ['foco', 'Foco'], ['habito', 'Hábitos'], ['arquivo', 'Arquivos']].map(([id, label]) => ({
+      label, on: f === id ? 'true' : 'false',
+      bg: f === id ? '#141414' : '#FFFFFF', fg: f === id ? '#FFFFFF' : '#141414', bd: f === id ? '0' : '1px solid #D9D9D9',
+      pick: () => this.setState({ f: id }) }));
+    return {
+      groups, filters, empty: groups.length === 0,
+      stats: [
+        { k: 'Tarefas feitas', v: '23', sub: 'nesta semana' },
+        { k: 'Tempo em foco', v: '11h20', sub: '27 pomodoros' },
+        { k: 'Materiais lidos', v: '4', sub: '186 páginas' },
+        { k: 'Hábitos', v: '23/35', sub: 'total da semana' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Planner · Modos de tela</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#141414;text-decoration:none}a:hover{color:#141414}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 1270px; font-family: 'Geist', system-ui, sans-serif; background: {{bg}}; color: {{text}}; padding: 40px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">
+  <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+    <div>
+      <a href="Main.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; color: {{muted}}">‹ Voltar para Hoje</a>
+      <h1 style="margin: 4px 0 0; font-size: 34px">Modos de tela</h1>
+      <p style="margin: 8px 0 0; font-size: 16px; line-height: 1.5; color: {{muted}}; max-width: 720px">Cada pessoa escolhe o seu modo padrão e pode trocar a qualquer hora. A troca muda cores, quantidade de coisas na tela, sons e avisos.</p>
+    </div>
+  </header>
+
+  <div role="radiogroup" aria-label="Escolha o modo" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px">
+    <sc-for list="{{modes}}" as="m" hint-placeholder-count="5">
+      <button type="button" role="radio" aria-checked="{{m.on}}" onClick="{{m.pick}}" style="text-align: left; min-height: 96px; padding: 16px; border-radius: 14px; border: {{m.border}}; background: {{m.swBg}}; color: {{m.swText}}; cursor: pointer; display: flex; flex-direction: column; gap: 8px">
+        <span style="display: flex; gap: 6px">
+          <span style="width: 18px; height: 18px; border-radius: 50%; background: {{m.c1}}; border: 1px solid rgba(0,0,0,.15)"></span>
+          <span style="width: 18px; height: 18px; border-radius: 50%; background: {{m.c2}}; border: 1px solid rgba(0,0,0,.15)"></span>
+          <span style="width: 18px; height: 18px; border-radius: 50%; background: {{m.c3}}; border: 1px solid rgba(0,0,0,.15)"></span>
+        </span>
+        <span style="font-size: 17px; font-weight: 600">{{m.name}}</span>
+        <span style="font-size: 14px; line-height: 1.4; opacity: .85">{{m.who}}</span>
+      </button>
+    </sc-for>
+  </div>
+
+
+  <section aria-label="Paleta de cores" style="display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+      <div>
+        <h2 style="margin: 0; font-size: 22px">Paleta de cores</h2>
+        <p style="margin: 6px 0 0; font-size: 15px; line-height: 1.5; color: {{muted}}; max-width: 760px">Regra 60-30-10: <strong>60%</strong> é o fundo e os cartões, <strong>30%</strong> são os blocos e textos de apoio, <strong>10%</strong> fica só para a ação principal e o que é agora. As paletas mudam o modo Calmo; os outros modos mantêm as cores próprias.</p>
+      </div>
+      <span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; padding: 4px 10px; border-radius: 999px; background: {{surface}}; color: {{text}}; border: 1px solid {{line}}">{{paletteNote}}</span>
+    </div>
+    <div role="radiogroup" aria-label="Escolha a paleta" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px">
+      <sc-for list="{{palettes}}" as="p" hint-placeholder-count="4">
+        <button type="button" role="radio" aria-checked="{{p.on}}" onClick="{{p.pick}}" style="text-align: left; padding: 10px; border-radius: 18px; border: {{p.border}}; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 10px 28px rgba(0,0,0,.08); cursor: pointer; display: flex; flex-direction: column; gap: 10px; color: #141414">
+          <span aria-hidden="true" style="display: flex; flex-direction: column; height: 150px; border-radius: 12px; overflow: hidden; width: 100%">
+            <span style="flex: 6; background: {{p.c60}}; color: {{p.t60}}; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; font-weight: 600; padding: 8px 10px">60</span>
+            <span style="flex: 3; background: {{p.c30}}; color: {{p.t30}}; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; font-weight: 600; padding: 6px 10px">30</span>
+            <span style="flex: 1; background: {{p.c10}}"></span>
+          </span>
+          <span style="padding: 0 4px; font-size: 18px; font-weight: 600; letter-spacing: -0.01em">{{p.name}}</span>
+          <span style="padding: 0 4px 4px; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; color: #5E5E5E">{{p.hex}}</span>
+        </button>
+      </sc-for>
+    </div>
+  </section>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+    <section aria-label="Prévia da tela Hoje" style="flex: 3 1 480px; min-width: 0; background: {{surface}}; border: 1px solid {{line}}; border-radius: 18px; padding: {{pad}}; display: flex; flex-direction: column; gap: 18px">
+      <div style="font-size: 14px; font-weight: 600; font-family: 'Geist Mono', ui-monospace, monospace; letter-spacing: .04em; text-transform: uppercase; color: {{accent}}">{{label}}</div>
+      <h2 style="margin: 0; font-size: {{titleSize}}; line-height: 1.25">{{title}}</h2>
+      <div style="font-size: {{bodySize}}; line-height: 1.55; color: {{muted}}">{{step}}</div>
+      <sc-if value="{{showTimer}}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; align-items: center; gap: 18px">
+          <div style="font-size: 60px; font-weight: 300; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: {{text}}">18:42</div>
+          <div style="flex: 1; height: 12px; border-radius: 6px; background: {{line}}; overflow: hidden"><div style="width: 25%; height: 100%; background: {{hi}}"></div></div>
+        </div>
+      </sc-if>
+      <sc-if value="{{showList}}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{items}}" as="it" hint-placeholder-count="3">
+            <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; background: {{bg}}; font-size: 16px">
+              <span style="width: 12px; height: 12px; border-radius: 3px; background: {{it.dot}}; flex-shrink: 0"></span>
+              <span style="flex: 1">{{it.t}}</span>
+              <span style="font-size: 14px; color: {{muted}}">{{it.m}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px">
+        <button type="button" style="min-height: 48px; padding: 0 20px; border-radius: 12px; border: 0; background: {{ctaBg}}; color: {{ctaFg}}; font-size: 16px; font-weight: 600">{{cta}}</button>
+        <sc-if value="{{showSecondary}}" hint-placeholder-val="{{ true }}">
+          <button type="button" style="min-height: 48px; padding: 0 20px; border-radius: 12px; border: 1px solid {{line}}; background: transparent; color: {{text}}; font-size: 16px">{{cta2}}</button>
+        </sc-if>
+      </div>
+    </section>
+
+    <section aria-label="O que muda neste modo" style="flex: 2 1 320px; min-width: 0; background: {{surface}}; border: 1px solid {{line}}; border-radius: 18px; padding: 24px 28px; display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 20px">O que muda no modo {{name}}</h2>
+      <sc-for list="{{changes}}" as="c" hint-placeholder-count="5">
+        <div style="display: flex; gap: 12px; font-size: 15px; line-height: 1.5">
+          <span style="width: 110px; flex-shrink: 0; font-weight: 600">{{c.k}}</span>
+          <span style="color: {{muted}}">{{c.v}}</span>
+        </div>
+      </sc-for>
+      <div style="margin-top: 6px; padding: 14px; border-radius: 12px; background: {{bg}}; font-size: 14px; line-height: 1.5; color: {{muted}}">{{tip}}</div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1270}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { mode: 'calmo', pal: 'padrao' }; }
+  renderVals() {
+    const T = {
+      calmo: { name: 'Calmo', who: 'Padrão para o dia a dia', bg: '#EDEDED', surface: '#FFFFFF', text: '#141414', muted: '#555555', accent: '#141414', onAccent: '#FFFFFF', line: '#E6E6E6', c3: '#DCF56E',
+        label: 'Agora · 10h00–11h30', title: 'Revisar capítulo 2', step: 'Um passo só: ler a seção 2.3 e marcar o que falta citar.', showTimer: true, showList: true, showSecondary: true, cta: 'Abrir modo foco', cta2: 'Ver o dia todo', pad: '28px', titleSize: '26px', bodySize: '16px',
+        dots: ['#A8A8A8', '#A8A8A8', '#A8A8A8'],
+        changes: [['Cores', 'Cinza claro, botões pretos e verde-limão só no que é agora.'], ['Tela', 'Mostra o bloco atual, o roteiro e os prazos.'], ['Sons', 'Desligados. Só vibração no fim do pomodoro.'], ['Avisos', 'Nos horários que você escolheu.'], ['Movimento', 'Nenhuma animação.']],
+        tip: 'Bom para começar o dia e planejar.' },
+      foco: { name: 'Foco', who: 'Para trabalho profundo', bg: '#161E20', surface: '#202B2E', text: '#E8ECEA', muted: '#B3BFBC', accent: '#DCF56E', onAccent: '#102022', line: '#33413F', c3: '#3A4A48',
+        label: 'Em foco · não perturbe', title: 'Revisar capítulo 2', step: 'Só esta tarefa aparece. O resto da tela some até o fim do bloco.', showTimer: true, showList: false, showSecondary: false, cta: 'Pausar', cta2: '', pad: '36px', titleSize: '30px', bodySize: '17px',
+        dots: [],
+        changes: [['Cores', 'Fundo escuro e pouca luz, um destaque só.'], ['Tela', 'Uma tarefa e o cronômetro. Menu escondido.'], ['Sons', 'Nenhum. Ruído marrom opcional.'], ['Avisos', 'Todos seguram até o fim do bloco.'], ['Movimento', 'Nenhuma animação.']],
+        tip: 'Avisa 2 min antes do fim, com uma vibração. Dá para emendar mais um bloco.' },
+      sobrecarga: { name: 'Sobrecarga', who: 'Para dias estressados', bg: '#EFEAE2', surface: '#F8F5F0', text: '#2E2A26', muted: '#57504A', accent: '#6B5E4F', onAccent: '#FFFFFF', line: '#DDD5C9', c3: '#C9BBA6',
+        label: 'Só uma coisa', title: 'Beber água e sentar', step: 'Tudo que não vence hoje foi adiado para amanhã. Você não precisa decidir nada agora.', showTimer: false, showList: false, showSecondary: true, cta: 'Pronto, próximo passo', cta2: 'Avisar o grupo que estou em pausa', pad: '40px', titleSize: '32px', bodySize: '19px',
+        dots: [],
+        changes: [['Cores', 'Bege quente e baixo contraste de fundo, texto ainda legível.'], ['Tela', 'Um passo por vez, letra maior, sem números de prazo.'], ['Sons', 'Desligados.'], ['Avisos', 'Pausados, exceto os que você marcou como urgentes.'], ['Movimento', 'Nenhum.']],
+        tip: 'Pode ser ligado com um toque no celular, ou sugerido quando você marca energia baixa.' },
+      tdah: { name: 'TDAH', who: 'Estrutura e estímulo visível', bg: '#F3F4F8', surface: '#FFFFFF', text: '#1E2333', muted: '#4A5068', accent: '#3949AB', onAccent: '#FFFFFF', line: '#DDE0EA', c3: '#B26A00',
+        label: 'Bloco 2 de 5 · 18 min restantes', title: 'Revisar capítulo 2', step: 'Dividido em 3 partes de 6 minutos. Cada parte concluída marca um ponto no seu dia.', showTimer: true, showList: true, showSecondary: true, cta: 'Começar parte 1', cta2: 'Trocar de tarefa', pad: '28px', titleSize: '26px', bodySize: '16px',
+        dots: ['#3949AB', '#B26A00', '#2E7D5B'],
+        changes: [['Cores', 'Cores por tipo de tarefa, todas suaves e diferentes em claridade.'], ['Tela', 'Tarefas quebradas em partes curtas, com tempo visível.'], ['Sons', 'Som curto ao concluir uma parte (opcional).'], ['Avisos', 'Lembrete se ficar parado mais de 10 min.'], ['Movimento', 'Só na barra de progresso, e pode desligar.']],
+        tip: 'O tempo fica sempre visível, para ajudar a perceber quanto tempo está passando.' },
+      baixo: { name: 'Baixo estímulo', who: 'Sensibilidade sensorial alta', bg: '#ECECEA', surface: '#F7F7F5', text: '#2B2B2B', muted: '#505050', accent: '#4F5558', onAccent: '#FFFFFF', line: '#D8D8D5', c3: '#BDBDBA',
+        label: 'Agora', title: 'Revisar capítulo 2', step: 'Ler a seção 2.3. Marcar o que falta citar.', showTimer: false, showList: true, showSecondary: false, cta: 'Feito', cta2: '', pad: '28px', titleSize: '24px', bodySize: '16px',
+        dots: ['#A0A0A0', '#A0A0A0', '#A0A0A0'],
+        changes: [['Cores', 'Tons de cinza, sem cor de destaque forte.'], ['Tela', 'Sem ícones, selos ou números de notificação.'], ['Texto', 'Frases curtas e literais, sem expressões figuradas.'], ['Sons', 'Nenhum, nem vibração.'], ['Movimento', 'Nenhum.']],
+        tip: 'A mesma tela sempre no mesmo lugar: nada muda de posição sem você mandar.' }
+    };
+    const P = {
+      padrao: { name: 'Padrão', c60: '#EDEDED', c30: '#141414', c10: '#DCF56E', t60: '#141414', t30: '#FFFFFF',
+        v: { bg: '#EDEDED', surface: '#FFFFFF', text: '#141414', muted: '#555555', line: '#E6E6E6', accent: '#141414', onAccent: '#FFFFFF', ctaBg: '#141414', ctaFg: '#FFFFFF', hi: '#DCF56E', c3: '#DCF56E' } },
+      noturno: { name: 'Noturno', c60: '#141A17', c30: '#E4D9C6', c10: '#9BDB4D', t60: '#E4D9C6', t30: '#141A17',
+        v: { bg: '#141A17', surface: '#1C2420', text: '#F1EBDD', muted: '#B9B2A4', line: '#2C3530', accent: '#E4D9C6', onAccent: '#141A17', ctaBg: '#9BDB4D', ctaFg: '#141A17', hi: '#9BDB4D', c3: '#9BDB4D' } },
+      marinho: { name: 'Marinho', c60: '#F1F2EE', c30: '#173A5E', c10: '#D62839', t60: '#173A5E', t30: '#FFFFFF',
+        v: { bg: '#F1F2EE', surface: '#FFFFFF', text: '#14263B', muted: '#4F5B67', line: '#E2E4DE', accent: '#173A5E', onAccent: '#FFFFFF', ctaBg: '#D62839', ctaFg: '#FFFFFF', hi: '#D62839', c3: '#D62839' } },
+      grafite: { name: 'Grafite', c60: '#E5E4E1', c30: '#2B2B30', c10: '#FF4FA3', t60: '#2B2B30', t30: '#FFFFFF',
+        v: { bg: '#E5E4E1', surface: '#F4F3F1', text: '#2B2B30', muted: '#5A5A60', line: '#D6D5D1', accent: '#2B2B30', onAccent: '#FFFFFF', ctaBg: '#FF4FA3', ctaFg: '#2B2B30', hi: '#FF4FA3', c3: '#FF4FA3' } }
+    };
+    const pal = this.state.pal;
+    for (const k of Object.keys(T)) { if (k !== 'calmo') { T[k].ctaBg = T[k].accent; T[k].ctaFg = T[k].onAccent; T[k].hi = T[k].accent; } }
+    T.calmo = { ...T.calmo, ...P[pal].v };
+    if (pal !== 'padrao') T.calmo.changes = [['Cores', 'Paleta ' + P[pal].name + ': fundo na cor principal, blocos na secundária e a cor de destaque só na ação principal.']].concat(T.calmo.changes.slice(1));
+    const mode = this.state.mode;
+    const t = T[mode];
+    const palettes = Object.keys(P).map((id) => {
+      const p = P[id];
+      return { name: p.name, c60: p.c60, c30: p.c30, c10: p.c10, t60: p.t60, t30: p.t30,
+        hex: [p.c60, p.c30, p.c10].map((h) => h.slice(1)).join(' · '),
+        on: id === pal ? 'true' : 'false',
+        border: id === pal ? '3px solid #141414' : '1px solid #FFFFFF',
+        pick: () => this.setState({ pal: id, mode: 'calmo' }) };
+    });
+    const titles = ['Ler seção 2.3', 'Marcar citações', 'Anotar dúvidas'];
+    const mins = ['6 min', '6 min', '6 min'];
+    const modes = Object.keys(T).map((id) => {
+      const x = T[id];
+      return { name: x.name, who: x.who, on: id === mode ? 'true' : 'false', swBg: x.surface, swText: x.text,
+        border: id === mode ? '3px solid ' + x.accent : '1px solid ' + x.line,
+        c1: x.bg, c2: x.accent, c3: x.c3, pick: () => this.setState({ mode: id }) };
+    });
+    return { ...t, modes, palettes,
+      paletteNote: mode === 'calmo' ? 'Paleta ativa: ' + P[pal].name : 'Modo ' + t.name + ': cores próprias',
+      items: titles.map((tt, i) => ({ t: tt, m: mins[i], dot: (t.dots[i] || t.muted) })),
+      changes: t.changes.map(([k, v]) => ({ k, v })) };
+  }
+}
+</script>
+</body>
+</html>

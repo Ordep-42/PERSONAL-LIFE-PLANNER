@@ -1,0 +1,6 @@
+{
+  "name": "@planner/db",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Banco de dados (Prisma). Será usado na Fase 2."
+}

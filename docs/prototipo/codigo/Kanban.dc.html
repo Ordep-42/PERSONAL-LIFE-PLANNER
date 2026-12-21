@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Planner · Projetos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EDEDED}
+a{color:#141414;text-decoration:none}a:hover{color:#141414}
+.nav a{display:flex;align-items:center;padding:12px 14px;border-radius:10px;color:#3D3D3D;font-size:15px;min-height:44px;box-sizing:border-box}
+.nav a:hover{background:#E2E2E2;color:#141414}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 1020px; font-family: 'Geist', system-ui, sans-serif; color: #141414; display: flex; flex-wrap: wrap; background: #EDEDED; position: relative; padding-left: 112px; box-sizing: border-box">
+  <div style="position: absolute; left: 16px; top: 16px; z-index: 10">
+    <dc-import name="Sidebar" active="projetos" hint-size="80px,860px"></dc-import>
+  </div>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 40px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+    <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div>
+        <div style="font-size: 15px; color: #5E5E5E">Projeto · Mestrado em Educação</div>
+        <h1 style="margin: 6px 0 0; font-size: 32px">Dissertação</h1>
+      </div>
+      <div role="group" aria-label="Visualização" style="display: flex; gap: 6px; padding: 4px; background: #E2E2E2; border-radius: 12px">
+        <sc-for list="{{views}}" as="v" hint-placeholder-count="3">
+          <button type="button" onClick="{{v.pick}}" aria-pressed="{{v.on}}" style="min-height: 40px; padding: 0 16px; border-radius: 9px; border: 0; font-size: 15px; background: {{v.bg}}; color: #141414; font-weight: {{v.fw}}">{{v.label}}</button>
+        </sc-for>
+      </div>
+    </header>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 18px; background: #FFFFFF; border: 1px solid #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); border-radius: 14px; font-size: 15px">
+      <strong>Ciclo atual: 15 a 28 de dezembro</strong>
+      <span style="color: #5E5E5E">· 6 de 11 tarefas concluídas</span>
+      <div style="flex: 1 1 200px; height: 8px; border-radius: 4px; background: #E4E4E4; overflow: hidden"><div style="width: 55%; height: 100%; background: #141414"></div></div>
+      <span style="color: #5E5E5E">Sincronizado com Plane e Trello há 2 min</span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; align-items: start">
+      <sc-for list="{{cols}}" as="c" hint-placeholder-count="4">
+        <section style="background: #E6E6E6; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 0 4px">
+            <h2 style="margin: 0; font-size: 17px">{{c.name}}</h2>
+            <span style="font-size: 14px; color: #5E5E5E">{{c.count}}</span>
+          </div>
+          <sc-for list="{{c.cards}}" as="k" hint-placeholder-count="2">
+            <article style="background: #FFFFFF; border-radius: 12px; padding: 16px; border: 1px solid #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); display: flex; flex-direction: column; gap: 10px">
+              <div style="font-size: 16px; font-weight: 600; line-height: 1.35">{{k.title}}</div>
+              <div style="font-size: 14px; color: #3D3D3D; line-height: 1.45">Próximo passo: {{k.step}}</div>
+              <div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px">
+                <span style="padding: 3px 10px; border-radius: 999px; background: #F0F0F0; color: #141414">{{k.tag}}</span>
+                <span style="padding: 3px 10px; border-radius: 999px; background: #EDEDED; color: #3D3D3D">{{k.est}}</span>
+                <span style="padding: 3px 10px; border-radius: 999px; background: #EDEDED; color: #3D3D3D">{{k.src}}</span>
+              </div>
+            </article>
+          </sc-for>
+        </section>
+      </sc-for>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1020}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { view: 'quadro' }; }
+  renderVals() {
+    const view = this.state.view;
+    const views = [['quadro', 'Quadro'], ['lista', 'Lista'], ['calendario', 'Calendário']].map(([id, label]) => ({
+      label, on: view === id ? 'true' : 'false', bg: view === id ? '#FFFFFF' : 'transparent', fw: view === id ? 700 : 400,
+      pick: () => this.setState({ view: id })
+    }));
+    return {
+      views,
+      cols: [
+        { name: 'A fazer', count: '3', cards: [
+          { title: 'Escrever conclusão parcial', step: 'listar 3 achados', tag: 'Escrita', est: '2 pomodoros', src: 'Plane' },
+          { title: 'Pedir carta ao orientador', step: 'rascunhar e-mail', tag: 'Admin', est: '1 pomodoro', src: 'Planner' }
+        ]},
+        { name: 'Fazendo', count: '1', cards: [
+          { title: 'Revisar capítulo 2', step: 'seção 2.3: marcar o que falta citar', tag: 'Revisão', est: '3 pomodoros', src: 'Notion' }
+        ]},
+        { name: 'Esperando alguém', count: '2', cards: [
+          { title: 'Parecer da banca', step: 'nada até 05/01', tag: 'Banca', est: '—', src: 'Trello' },
+          { title: 'Dados da escola parceira', step: 'cobrar na segunda', tag: 'Pesquisa', est: '—', src: 'Trello' }
+        ]},
+        { name: 'Feito', count: '6', cards: [
+          { title: 'Transcrever entrevistas 1 a 4', step: 'concluído', tag: 'Pesquisa', est: '8 pomodoros', src: 'Planner' }
+        ]}
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

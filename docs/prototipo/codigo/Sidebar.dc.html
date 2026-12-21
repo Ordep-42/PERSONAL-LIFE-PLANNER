@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Planner · Menu lateral de vidro</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: {{w}}; transition: {{tWidth}}; font-family: 'Geist', system-ui, sans-serif; color: #141414; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box">
+
+  <div style="position: relative; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 24px; background: rgba(255,255,255,0.42); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); border: 1px solid rgba(255,255,255,0.75); box-shadow: 0 10px 30px rgba(0,0,0,0.12)">
+    <div style="width: 56px; height: 56px; flex-shrink: 0; border-radius: 16px; background: #141414; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 0 rgba(255,255,255,0.35)">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"></path></svg>
+    </div>
+    <div style="min-width: 0; overflow: hidden; white-space: nowrap; opacity: {{labelOp}}; transition: {{tFade}}">
+      <div style="font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Personal Life Planner</div>
+      <div style="font-size: 13px; color: #555555">Organização do grupo</div>
+    </div>
+    <button type="button" onClick="{{toggle}}" aria-expanded="{{openStr}}" aria-label="{{toggleLabel}}" style="position: absolute; right: -16px; top: 50%; margin-top: -18px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.85); background: rgba(255,255,255,0.7); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 4px 14px rgba(0,0,0,0.16); display: flex; align-items: center; justify-content: center; cursor: pointer; color: #141414">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{chevRot}}); transition: {{tRot}}"><path d="M9 6l6 6-6 6"></path></svg>
+    </button>
+  </div>
+
+  <nav aria-label="Menu principal" style="padding: 12px; border-radius: 28px; background: rgba(255,255,255,0.42); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); border: 1px solid rgba(255,255,255,0.75); box-shadow: 0 10px 30px rgba(0,0,0,0.12); display: flex; flex-direction: column; gap: 6px">
+    <button type="button" onClick="{{openSearch}}" aria-label="Buscar" style="height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.8); background: rgba(255,255,255,0.45); cursor: pointer; font-family: inherit; overflow: hidden; color: #141414">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex-shrink: 0; margin-left: 5px"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"></path></svg>
+      <span style="flex: 1; text-align: left; font-size: 15px; color: #555555; white-space: nowrap; opacity: {{labelOp}}; transition: {{tFade}}">Buscar em tudo</span>
+      <span style="font-size: 12px; padding: 2px 6px; border-radius: 6px; border: 1px solid #B9B7AE; color: #555555; white-space: nowrap; opacity: {{labelOp}}; transition: {{tFade}}">Ctrl K</span>
+    </button>
+
+    <div onMouseLeave="{{leave}}" style="position: relative; margin-top: 6px">
+      <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: {{pillH}}; transform: translateY({{pillY}}); opacity: {{pillOp}}; border-radius: 16px; background: rgba(255,255,255,0.62); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 4px 14px rgba(0,0,0,0.10); transition: {{tPill}}; pointer-events: none"></div>
+      <div aria-hidden="true" style="position: absolute; left: -12px; top: 0; width: 4px; height: 26px; border-radius: 0 4px 4px 0; background: #141414; transform: translateY({{barY}}); transition: {{tPill}}"></div>
+
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="12">
+        <div style="position: relative; height: {{r.h}}; margin-bottom: 4px; overflow: {{r.ov}}">
+          <sc-if value="{{r.isHead}}" hint-placeholder-val="{{ false }}">
+            <div style="height: 100%; display: flex; align-items: center; padding-left: 12px; position: relative">
+              <span style="font-size: 12px; font-weight: 600; font-family: 'Geist Mono', ui-monospace, monospace; letter-spacing: .04em; text-transform: uppercase; font-size: 11px; color: #555555; white-space: nowrap; opacity: {{labelOp}}; transition: {{tFade}}">{{r.label}}</span>
+              <span style="position: absolute; left: 12px; right: 12px; top: 50%; height: 1px; background: rgba(0,0,0,0.18); opacity: {{lineOp}}; transition: {{tFade}}"></span>
+            </div>
+          </sc-if>
+          <sc-if value="{{r.isItem}}" hint-placeholder-val="{{ true }}">
+            <div onMouseEnter="{{r.enter}}" style="position: relative; height: 100%; display: flex; align-items: center">
+              <a href="{{r.href}}" aria-label="{{r.label}}" aria-current="{{r.current}}" style="flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 16px; color: #141414; text-decoration: none; overflow: hidden; background: {{r.activeBg}}">
+                <span style="position: relative; width: 32px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: {{r.iconBg}}; color: {{r.iconFg}}">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.d}}"></path></svg>
+                  <span style="position: absolute; top: 2px; right: 2px; width: 8px; height: 8px; border-radius: 50%; background: #D9463F; border: 2px solid #EDEDED; opacity: {{r.dotOp}}; transition: {{tFade}}"></span>
+                </span>
+                <span style="flex: 1; font-size: 16px; font-weight: {{r.fw}}; white-space: nowrap; opacity: {{labelOp}}; transition: {{tFade}}">{{r.label}}</span>
+                <sc-if value="{{r.hasBadge}}" hint-placeholder-val="{{ false }}">
+                  <span style="font-size: 13px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: #DCF56E; color: #141414; white-space: nowrap; opacity: {{labelOp}}; transition: {{tFade}}">{{r.badge}}</span>
+                </sc-if>
+              </a>
+              <sc-if value="{{r.canExpand}}" hint-placeholder-val="{{ false }}">
+                <button type="button" onClick="{{r.expand}}" aria-expanded="{{r.expStr}}" aria-label="Mostrar projetos" style="position: absolute; right: 6px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #141414; opacity: {{labelOp}}; transition: {{tFade}}">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="transform: rotate({{r.rot}}); transition: {{tRot}}"><path d="M6 9l6 6 6-6"></path></svg>
+                </button>
+              </sc-if>
+            </div>
+          </sc-if>
+          <sc-if value="{{r.isSub}}" hint-placeholder-val="{{ false }}">
+            <a href="{{r.href}}" onMouseEnter="{{r.enter}}" style="height: 100%; display: flex; align-items: center; gap: 10px; padding-left: 28px; margin-left: 27px; border-left: 2px solid rgba(0,0,0,0.15); color: #141414; text-decoration: none; font-size: 15px; white-space: nowrap; opacity: {{labelOp}}; transition: {{tFade}}">
+              <span style="width: 10px; height: 10px; border-radius: 50%; background: {{r.color}}; flex-shrink: 0"></span>{{r.label}}
+            </a>
+          </sc-if>
+        </div>
+      </sc-for>
+
+      <div role="tooltip" aria-hidden="true" style="position: absolute; left: calc(100% + 26px); top: 0; transform: translateY({{tipY}}); opacity: {{tipOp}}; transition: {{tTip}}; pointer-events: none; display: flex; align-items: center; gap: 8px; white-space: nowrap; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,0.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.95); box-shadow: 0 6px 18px rgba(0,0,0,0.16); font-size: 15px; font-weight: 600; color: #141414">
+        {{tipLabel}}
+        <sc-if value="{{tipHasBadge}}" hint-placeholder-val="{{ false }}">
+          <span style="font-size: 12px; padding: 1px 7px; border-radius: 999px; background: #D9463F; color: #FFFFFF">{{tipBadge}}</span>
+        </sc-if>
+      </div>
+    </div>
+  </nav>
+
+  <div style="padding: 12px; border-radius: 24px; background: rgba(255,255,255,0.42); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); border: 1px solid rgba(255,255,255,0.75); box-shadow: 0 10px 30px rgba(0,0,0,0.12); display: flex; flex-direction: column; gap: 10px; overflow: hidden">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 0 4px">
+      <div style="position: relative; width: 48px; height: 48px; flex-shrink: 0; border-radius: 50%; background: #FFFFFF; color: #141414; box-shadow: 0 2px 8px rgba(0,0,0,.08); display: flex; align-items: center; justify-content: center; font-weight: 600">GL
+        <span style="position: absolute; right: 0; bottom: 0; width: 12px; height: 12px; border-radius: 50%; background: #141414; border: 2px solid #EDEDED"></span>
+      </div>
+      <div style="min-width: 0; white-space: nowrap; overflow: hidden; opacity: {{labelOp}}; transition: {{tFade}}">
+        <div style="font-size: 16px; font-weight: 600">Gleydson</div>
+        <div style="font-size: 13px; color: #555555">Em foco até 11h30</div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["hoje","calendario","projetos","habitos","rotinas","academico","biblioteca","estudo","modoestudo","foco","historico","modos","importar"],"default":"hoje"},"startOpen":{"editor":"boolean","default":false},"$preview":{"width":340,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { open: !!p.startOpen, hover: null, exp: false, rm: false };
+  }
+  componentDidMount() {
+    try {
+      this.mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      this.onMq = () => this.setState({ rm: this.mq.matches });
+      this.onMq();
+      this.mq.addEventListener('change', this.onMq);
+    } catch (e) {}
+  }
+  componentWillUnmount() { try { this.mq.removeEventListener('change', this.onMq); } catch (e) {} }
+  renderVals() {
+    const { open, hover, exp, rm } = this.state;
+    const active = this.props.active ?? 'hoje';
+    const ease = 'cubic-bezier(.22,.9,.24,1)';
+    const T = (prop, ms) => (rm ? 'none' : prop + ' ' + ms + 'ms ' + ease);
+    const I = {
+      hoje: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+      projetos: 'M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5',
+      estudo: 'M4 19V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0 0 4h14M8 7h8',
+      modoestudo: 'M9 3h6v11a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3',
+      foco: 'M12 8v5l3 2M9 2h6M12 22a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+      rotinas: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
+      modos: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 3v18',
+      importar: 'M12 3v12M7 10l5 5 5-5M4 20h16',
+      calendario: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2',
+      habitos: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+      academico: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5M22 9v6',
+      biblioteca: 'M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.5-1 3.5 15-3.5 1z',
+      historico: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2'
+    };
+    const H = (label) => ({ kind: 'head', label });
+    const It = (id, label, href, badge, canExpand) => ({ kind: 'item', id, label, href, badge, canExpand });
+    const Sb = (id, label, color) => ({ kind: 'sub', id, label, href: 'Kanban.dc.html', color });
+    let list = [
+      H('Dia a dia'),
+      It('hoje', 'Hoje', 'Main.dc.html', ''),
+      It('calendario', 'Calendário', 'Calendario.dc.html', ''),
+      It('projetos', 'Projetos', 'Kanban.dc.html', '3', true)
+    ];
+    if (open && exp) list = list.concat([Sb('p1', 'Dissertação', '#141414'), Sb('p2', 'Redes · IMD', '#8C8C8C'), Sb('p3', 'Congresso', '#DCF56E')]);
+    list = list.concat([
+      It('habitos', 'Hábitos e objetivos', 'Habitos.dc.html', ''),
+      It('rotinas', 'Demandas fixas', 'Rotinas.dc.html', '2'),
+      H('Estudos'),
+      It('academico', 'Acadêmico', 'Academico.dc.html', '1'),
+      It('biblioteca', 'Biblioteca', 'Biblioteca.dc.html', ''),
+      It('estudo', 'Estudo e notas', 'Estudo.dc.html', ''),
+      It('modoestudo', 'Modo estudo', 'ModoEstudo.dc.html', ''),
+      It('foco', 'Foco', 'Foco.dc.html', ''),
+      H('Ajustes'),
+      It('historico', 'Histórico', 'Historico.dc.html', ''),
+      It('modos', 'Modos de tela', 'Modos.dc.html', ''),
+      It('importar', 'Importar e conectar', 'Integracoes.dc.html', '')
+    ]);
+    const hgt = { head: 26, item: 44, sub: 38 };
+    let y = 0; const pos = {};
+    const rows = list.map((r) => {
+      const h = hgt[r.kind];
+      const top = y; y += h + 4;
+      pos[r.id || r.label] = { top, h, r };
+      const isAct = r.id === active;
+      return { ...r, h: h + 'px', ov: 'visible',
+        isHead: r.kind === 'head', isItem: r.kind === 'item', isSub: r.kind === 'sub',
+        d: I[r.id] || '', current: isAct ? 'page' : 'false',
+        fw: isAct ? 700 : 400,
+        activeBg: 'transparent',
+        iconBg: isAct ? '#141414' : 'transparent', iconFg: isAct ? '#FFFFFF' : '#141414',
+        hasBadge: !!r.badge, dotOp: (!open && r.badge) ? 1 : 0,
+        canExpand: !!r.canExpand, expStr: exp ? 'true' : 'false', rot: exp ? '180deg' : '0deg',
+        expand: () => this.setState({ exp: !exp }),
+        enter: () => this.setState({ hover: r.id }) };
+    });
+    const hv = hover && pos[hover] ? pos[hover] : null;
+    const act = pos[active];
+    return {
+      rows,
+      w: open ? '288px' : '80px',
+      openStr: open ? 'true' : 'false',
+      toggleLabel: open ? 'Recolher menu' : 'Expandir menu',
+      chevRot: open ? '180deg' : '0deg',
+      labelOp: open ? 1 : 0,
+      lineOp: open ? 0 : 1,
+      toggle: () => this.setState({ open: !open, hover: null }),
+      openSearch: () => { if (!open) this.setState({ open: true }); },
+      leave: () => this.setState({ hover: null }),
+      pillY: (hv ? hv.top : 0) + 'px', pillH: (hv ? hv.h : 44) + 'px', pillOp: hv ? 1 : 0,
+      barY: ((act ? act.top + (act.h - 26) / 2 : 0)) + 'px',
+      tipY: (hv ? hv.top + (hv.h - 38) / 2 : 0) + 'px',
+      tipOp: (!open && hv && hv.r.kind === 'item') ? 1 : 0,
+      tipLabel: hv ? hv.r.label : '',
+      tipHasBadge: !!(hv && hv.r.badge), tipBadge: hv ? hv.r.badge : '',
+      modeName: 'Calmo',
+      tWidth: T('width', 420),
+      tFade: T('opacity', 260),
+      tRot: T('transform', 420),
+      tPill: rm ? 'none' : 'transform 320ms ' + ease + ', height 320ms ' + ease + ', opacity 180ms ease',
+      tTip: rm ? 'none' : 'transform 260ms ' + ease + ', opacity 160ms ease'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Lista de "workspaces": cada pasta abaixo é um pacote do monorepo.
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Pacotes que pedem para rodar scripts na instalação. "false" = não deixa rodar (mais seguro).
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
+  esbuild: false

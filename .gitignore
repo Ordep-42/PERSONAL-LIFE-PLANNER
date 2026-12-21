@@ -1,0 +1,44 @@
+# dependências
+node_modules/
+.pnpm-store/
+
+# builds
+.next/
+out/
+build/
+dist/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# variáveis de ambiente (nunca vão para o GitHub)
+.env
+.env.*
+!.env.example
+
+# testes
+playwright-report/
+test-results/
+
+# sistema e editores
+.DS_Store
+Thumbs.db
+*.pem
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# logs
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# arquivos do kit que são só para o Gleydson (não fazem parte do projeto)
+LEIA-ME-PRIMEIRO.md
+PROMPT-INICIAL.md
+PROXIMOS-PROMPTS.md
+
+
+# configuração local das ferramentas de IA (não faz parte do projeto)
+.claude/

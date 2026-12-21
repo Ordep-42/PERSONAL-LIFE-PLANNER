@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Planner · Biblioteca</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EDEDED}
+a{color:#141414}a:hover{color:#000000}
+button,input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 1000px; font-family: 'Geist', system-ui, sans-serif; color: #141414; display: flex; flex-wrap: wrap; background: #EDEDED; position: relative; padding-left: 112px; box-sizing: border-box">
+  <div style="position: absolute; left: 16px; top: 16px; z-index: 10">
+    <dc-import name="Sidebar" active="biblioteca" hint-size="80px,860px"></dc-import>
+  </div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 40px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+    <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div>
+        <div style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #5E5E5E">{{countLabel}}</div>
+        <h1 style="margin: 6px 0 0; font-size: 34px; font-weight: 600; letter-spacing: -0.02em">Biblioteca</h1>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center">
+        <label style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.05)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5E5E5E" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"></path></svg>
+          <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Buscar na biblioteca</span>
+          <input type="text" placeholder="Buscar título, autor ou trecho…" style="width: 240px; border: 0; outline: none; font-size: 14px; background: transparent; color: #141414">
+        </label>
+        <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: #141414; color: #FFFFFF; font-size: 14px; font-weight: 500; cursor: pointer">+ Enviar arquivo</button>
+      </div>
+    </header>
+
+    <div role="group" aria-label="Filtrar por tipo" style="display: flex; flex-wrap: wrap; gap: 8px">
+      <sc-for list="{{filters}}" as="f" hint-placeholder-count="5">
+        <button type="button" onClick="{{f.pick}}" aria-pressed="{{f.on}}" style="min-height: 40px; padding: 0 16px; border-radius: 999px; border: {{f.bd}}; background: {{f.bg}}; color: {{f.fg}}; font-size: 14px; cursor: pointer">{{f.label}} <span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; opacity: .7">{{f.n}}</span></button>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <aside aria-label="Coleções" style="flex: 1 1 220px; max-width: 260px; background: #FFFFFF; border: 1px solid #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); border-radius: 20px; padding: 20px 22px; display: flex; flex-direction: column; gap: 6px">
+        <div style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #5E5E5E">Por projeto</div>
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px"><span>Dissertação</span><span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; color: #5E5E5E">14</span></div>
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px"><span>Redes · IMD</span><span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; color: #5E5E5E">9</span></div>
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px"><span>Estrutura de Dados</span><span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; color: #5E5E5E">6</span></div>
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px"><span>Congresso</span><span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; color: #5E5E5E">4</span></div>
+        <div style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #5E5E5E; margin-top: 12px">Status</div>
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px"><span>Lendo agora</span><span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; color: #5E5E5E">3</span></div>
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px"><span>Para ler</span><span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; color: #5E5E5E">18</span></div>
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px"><span>Lidos</span><span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; color: #5E5E5E">12</span></div>
+      </aside>
+
+      <section aria-label="Materiais" style="flex: 999 1 600px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px">
+        <sc-for list="{{items}}" as="it" hint-placeholder-count="8">
+          <article style="background: #FFFFFF; border: 1px solid #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+            <div aria-hidden="true" style="height: 150px; border-radius: 12px; background: {{it.cbg}}; color: {{it.cfg}}; padding: 14px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between">
+              <span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; opacity: .75">{{it.kind}}</span>
+              <span style="font-size: 17px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em">{{it.t}}</span>
+            </div>
+            <div>
+              <div style="font-size: 15px; font-weight: 600; line-height: 1.3">{{it.t}}</div>
+              <div style="font-size: 13px; color: #5E5E5E; margin-top: 2px">{{it.a}}</div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px">
+              <div style="flex: 1; height: 6px; border-radius: 3px; background: #EDEDED; overflow: hidden"><div style="width: {{it.p}}; height: 100%; background: #141414"></div></div>
+              <span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; color: #5E5E5E">{{it.p}}</span>
+            </div>
+            <a href="Leitor.dc.html" style="display: inline-flex; align-items: center; justify-content: center; min-height: 40px; border-radius: 999px; border: 1px solid #D9D9D9; font-size: 13px; text-decoration: none; color: #141414">Abrir no leitor</a>
+          </article>
+        </sc-for>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { f: 'tudo' }; }
+  renderVals() {
+    const f = this.state.f;
+    const all = [
+      { t: 'Pedagogia da Autonomia', a: 'Paulo Freire', k: 'livro', p: '62%' },
+      { t: 'Apostila de Redes · cap. 3', a: 'IMD', k: 'pdf', p: '48%' },
+      { t: 'Artigo da orientadora', a: '[AUTORA]', k: 'artigo', p: '100%' },
+      { t: 'Redes de Computadores', a: 'Andrew Tanenbaum', k: 'livro', p: '15%' },
+      { t: 'Anotações da aula 12', a: 'importado do Samsung Notes', k: 'mao', p: '100%' },
+      { t: 'Slides de Estrutura de Dados', a: 'UNINTER', k: 'pdf', p: '30%' },
+      { t: 'Pedagogia do Oprimido', a: 'Paulo Freire', k: 'livro', p: '0%' },
+      { t: 'Anais do congresso 2025', a: '[EVENTO]', k: 'artigo', p: '0%' }
+    ];
+    const names = { livro: 'Livro', pdf: 'PDF', artigo: 'Artigo', mao: 'Nota à mão' };
+    const covers = { livro: ['#141414', '#FFFFFF'], pdf: ['#E6E6E6', '#141414'], artigo: ['#F5F5F5', '#141414'], mao: ['#DCF56E', '#141414'] };
+    const items = all.filter((it) => f === 'tudo' || it.k === f).map((it) => ({ ...it, kind: names[it.k], cbg: covers[it.k][0], cfg: covers[it.k][1] }));
+    const count = (k) => String(k === 'tudo' ? all.length : all.filter((x) => x.k === k).length);
+    const filters = [['tudo', 'Tudo'], ['livro', 'Livros'], ['artigo', 'Artigos'], ['pdf', 'PDFs'], ['mao', 'Notas à mão']].map(([id, label]) => ({
+      label, n: count(id), on: f === id ? 'true' : 'false',
+      bg: f === id ? '#141414' : '#FFFFFF', fg: f === id ? '#FFFFFF' : '#141414', bd: f === id ? '0' : '1px solid #D9D9D9',
+      pick: () => this.setState({ f: id }) }));
+    return { items, filters, countLabel: all.length + ' materiais · 3 lendo agora' };
+  }
+}
+</script>
+</body>
+</html>

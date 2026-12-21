@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Planner · Hábitos e objetivos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EDEDED}
+a{color:#141414}a:hover{color:#000000}
+button,input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 1000px; font-family: 'Geist', system-ui, sans-serif; color: #141414; display: flex; flex-wrap: wrap; background: #EDEDED; position: relative; padding-left: 112px; box-sizing: border-box">
+  <div style="position: absolute; left: 16px; top: 16px; z-index: 10">
+    <dc-import name="Sidebar" active="habitos" hint-size="80px,860px"></dc-import>
+  </div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 40px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+    <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div>
+        <div style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #5E5E5E">Semana 51 · hoje é domingo</div>
+        <h1 style="margin: 6px 0 0; font-size: 34px; font-weight: 600; letter-spacing: -0.02em">Hábitos e objetivos</h1>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap">
+        <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #D9D9D9; background: #FFFFFF; color: #141414; font-size: 14px; cursor: pointer">+ Objetivo</button>
+        <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: #141414; color: #FFFFFF; font-size: 14px; font-weight: 500; cursor: pointer">+ Hábito</button>
+      </div>
+    </header>
+
+    <section aria-label="Resumo da semana" style="background: #FFFFFF; border: 1px solid #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); border-radius: 20px; padding: 24px 28px; display: flex; flex-wrap: wrap; gap: 36px; align-items: center">
+      <div style="display: flex; align-items: flex-end; gap: 14px">
+        <div style="font-size: 76px; font-weight: 300; letter-spacing: -0.05em; line-height: .9">{{doneCount}}</div>
+        <div style="padding-bottom: 6px">
+          <div style="font-size: 14px; color: #3D3D3D">de {{total}} hábitos cumpridos</div>
+          <div style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; color: #5E5E5E; margin-top: 4px">nesta semana</div>
+        </div>
+      </div>
+      <div style="flex: 1 1 320px; min-width: 0; font-size: 14px; line-height: 1.55; color: #3D3D3D">Aqui não existe sequência para quebrar. O app conta <strong>o total da semana</strong>, então perder um dia não zera nada. Toque no círculo de hoje para marcar.</div>
+      <span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #DCF56E">↑ 3 vs. semana passada</span>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <section aria-label="Hábitos" style="flex: 3 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); border-radius: 20px; padding: 24px 28px">
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px">
+          <h2 style="margin: 0; font-size: 20px; font-weight: 600; flex: 1">Hábitos</h2>
+          <div aria-hidden="true" style="display: grid; grid-template-columns: repeat(7, 28px); gap: 8px; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; color: #5E5E5E; text-align: center">
+            <span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span><span>D</span>
+          </div>
+          <span style="width: 56px"></span>
+        </div>
+        <sc-for list="{{habits}}" as="h" hint-placeholder-count="5">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid #EFEFEF">
+            <div style="flex: 1; min-width: 0">
+              <div style="font-size: 16px; font-weight: 500">{{h.name}}</div>
+              <div style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; color: #5E5E5E; margin-top: 3px">{{h.when}}</div>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(7, 28px); gap: 8px; justify-items: center">
+              <sc-for list="{{h.days}}" as="d" hint-placeholder-count="7">
+                <span aria-hidden="true" style="width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box; background: {{d.bg}}; border: {{d.bd}}"></span>
+              </sc-for>
+            </div>
+            <button type="button" onClick="{{h.toggle}}" aria-pressed="{{h.onStr}}" aria-label="Marcar {{h.name}} hoje" style="width: 56px; min-height: 40px; border-radius: 999px; border: {{h.btnBd}}; background: {{h.btnBg}}; color: #141414; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; cursor: pointer">{{h.count}}</button>
+          </div>
+        </sc-for>
+      </section>
+
+      <section aria-label="Objetivos" style="flex: 2 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+        <sc-for list="{{goals}}" as="g" hint-placeholder-count="3">
+          <article style="background: #FFFFFF; border: 1px solid #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); border-radius: 20px; padding: 22px 24px; display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; justify-content: space-between; gap: 12px; align-items: baseline">
+              <span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #5E5E5E">{{g.area}}</span>
+              <span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; color: #5E5E5E">até {{g.until}}</span>
+            </div>
+            <div style="display: flex; align-items: flex-end; gap: 16px">
+              <div style="font-size: 52px; font-weight: 300; letter-spacing: -0.04em; line-height: .9">{{g.big}}</div>
+              <div style="font-size: 17px; font-weight: 600; line-height: 1.3; padding-bottom: 4px">{{g.name}}</div>
+            </div>
+            <div style="height: 8px; border-radius: 4px; background: #EDEDED; overflow: hidden"><div style="width: {{g.pct}}; height: 100%; background: #141414"></div></div>
+            <div style="font-size: 13px; color: #3D3D3D; line-height: 1.5">Próximo marco: {{g.next}}</div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px">
+              <span style="font-size: 12px; padding: 3px 10px; border-radius: 999px; background: #F0F0F0">{{g.links}}</span>
+            </div>
+          </article>
+        </sc-for>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { today: { a: true, b: false, c: true, d: false, e: false } }; }
+  renderVals() {
+    const today = this.state.today;
+    const base = [
+      { id: 'a', name: 'Caminhada de manhã', when: 'todo dia · 08h', week: [1, 1, 0, 1, 1, 1] },
+      { id: 'b', name: 'Revisar flashcards', when: '15 min · qualquer hora', week: [1, 0, 1, 1, 0, 1] },
+      { id: 'c', name: 'Ler 20 páginas', when: 'à noite', week: [0, 1, 1, 0, 1, 1] },
+      { id: 'd', name: 'Desligar telas às 23h', when: 'todo dia · 23h', week: [1, 1, 1, 0, 0, 1] },
+      { id: 'e', name: 'Planejar o dia seguinte', when: '5 min · antes de dormir', week: [1, 1, 0, 1, 1, 0] }
+    ];
+    let doneCount = 0;
+    const habits = base.map((h) => {
+      const on = !!today[h.id];
+      const all = h.week.concat(on ? 1 : 0);
+      const n = all.reduce((a, b) => a + b, 0);
+      doneCount += n;
+      return { name: h.name, when: h.when, onStr: on ? 'true' : 'false',
+        count: n + '/7',
+        btnBg: on ? '#DCF56E' : '#FFFFFF', btnBd: on ? '0' : '1px solid #D9D9D9',
+        days: all.map((v, i) => ({
+          bg: v ? '#141414' : 'transparent',
+          bd: v ? '0' : (i === 6 ? '2px solid #141414' : '1.5px solid #C4C4C4') })),
+        toggle: () => this.setState({ today: { ...today, [h.id]: !on } }) };
+    });
+    return {
+      habits, doneCount: String(doneCount), total: String(base.length * 7),
+      goals: [
+        { area: 'Mestrado', name: 'Defender a dissertação', big: '42%', pct: '42%', until: 'ago/2027', next: 'entregar o capítulo 2 (29/12)', links: '12 tarefas ligadas em Projetos' },
+        { area: 'IMD', name: 'Concluir o técnico em Redes', big: '70%', pct: '70%', until: 'jun/2027', next: 'prova de Redes (19/01)', links: '3 disciplinas no Acadêmico' },
+        { area: 'Pessoal', name: 'Ler 12 livros em 2027', big: '1/12', pct: '8%', until: 'dez/2027', next: 'terminar Pedagogia da Autonomia', links: '4 livros na Biblioteca' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

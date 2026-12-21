@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Planner · Calendário</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EDEDED}
+a{color:#141414}a:hover{color:#000000}
+button,input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 1000px; font-family: 'Geist', system-ui, sans-serif; color: #141414; display: flex; flex-wrap: wrap; background: #EDEDED; position: relative; padding-left: 112px; box-sizing: border-box">
+  <div style="position: absolute; left: 16px; top: 16px; z-index: 10">
+    <dc-import name="Sidebar" active="calendario" hint-size="80px,860px"></dc-import>
+  </div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 40px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+    <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div>
+        <div style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #5E5E5E">Semana 51 · 14 a 20 de dezembro</div>
+        <h1 style="margin: 6px 0 0; font-size: 34px; font-weight: 600; letter-spacing: -0.02em">Calendário</h1>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+        <div role="group" aria-label="Visualização" style="display: flex; gap: 4px; padding: 4px; background: #E2E2E2; border-radius: 999px">
+          <sc-for list="{{views}}" as="v" hint-placeholder-count="3">
+            <button type="button" onClick="{{v.pick}}" aria-pressed="{{v.on}}" style="min-height: 38px; padding: 0 16px; border-radius: 999px; border: 0; background: {{v.bg}}; color: #141414; font-size: 14px; font-weight: {{v.fw}}; box-shadow: {{v.sh}}; cursor: pointer">{{v.label}}</button>
+          </sc-for>
+        </div>
+        <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: #141414; color: #FFFFFF; font-size: 14px; font-weight: 500; cursor: pointer">+ Novo evento</button>
+      </div>
+    </header>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <section aria-label="Agenda" style="flex: 3 1 640px; min-width: 0; background: #FFFFFF; border: 1px solid #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); border-radius: 20px; padding: 20px; overflow-x: auto">
+        <sc-if value="{{isWeek}}" hint-placeholder-val="{{ true }}">
+          <div style="min-width: 680px">
+            <div style="display: grid; grid-template-columns: 56px repeat(7, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px">
+              <span></span>
+              <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+                <div style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; border-radius: 999px; background: {{d.hbg}}; color: {{d.hfg}}">
+                  <span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; text-transform: uppercase">{{d.dow}}</span>
+                  <span style="font-size: 16px; font-weight: 600">{{d.num}}</span>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display: grid; grid-template-columns: 56px repeat(7, minmax(0, 1fr)); gap: 6px">
+              <div style="position: relative; height: 616px">
+                <sc-for list="{{hours}}" as="h" hint-placeholder-count="14">
+                  <span style="position: absolute; left: 0; top: {{h.top}}; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; color: #5E5E5E">{{h.lab}}</span>
+                </sc-for>
+              </div>
+              <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+                <div style="position: relative; height: 616px; border-radius: 12px; background: {{d.colbg}}">
+                  <sc-for list="{{lines}}" as="l" hint-placeholder-count="14">
+                    <span style="position: absolute; left: 0; right: 0; top: {{l.top}}; height: 1px; background: #EFEFEF"></span>
+                  </sc-for>
+                  <sc-for list="{{d.events}}" as="ev" hint-placeholder-count="2">
+                    <div title="{{ev.t}} · {{ev.when}}" style="position: absolute; left: 3px; right: 3px; top: {{ev.top}}; height: {{ev.h}}; box-sizing: border-box; padding: {{ev.pad}}; border-radius: 10px; background: {{ev.bg}}; color: {{ev.fg}}; border: {{ev.bd}}; overflow: hidden; z-index: 1">
+                      <div style="font-size: 12px; font-weight: 600; line-height: 1.25; white-space: {{ev.ws}}; overflow: hidden; text-overflow: ellipsis">{{ev.t}}</div>
+                      <sc-if value="{{ev.long}}" hint-placeholder-val="{{ true }}">
+                        <div style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 10px; opacity: .8; margin-top: 2px">{{ev.when}}</div>
+                      </sc-if>
+                    </div>
+                  </sc-for>
+                  <sc-if value="{{d.isToday}}" hint-placeholder-val="{{ false }}">
+                    <div aria-label="Agora, 14h39" style="position: absolute; left: -4px; right: 0; top: {{nowTop}}; height: 2px; background: #141414">
+                      <span style="position: absolute; left: -4px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: #141414"></span>
+                    </div>
+                  </sc-if>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{isMonth}}" hint-placeholder-val="{{ false }}">
+          <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+            <sc-for list="{{dowNames}}" as="n" hint-placeholder-count="7">
+              <div style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; text-transform: uppercase; color: #5E5E5E; padding: 4px 8px">{{n.t}}</div>
+            </sc-for>
+            <sc-for list="{{cells}}" as="c" hint-placeholder-count="35">
+              <div style="min-height: 104px; border-radius: 12px; padding: 8px; box-sizing: border-box; background: {{c.bg}}; display: flex; flex-direction: column; gap: 4px">
+                <span style="align-self: flex-start; min-width: 26px; height: 26px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; background: {{c.nbg}}; color: {{c.nfg}}">{{c.n}}</span>
+                <sc-for list="{{c.items}}" as="it" hint-placeholder-count="1">
+                  <span style="font-size: 11px; line-height: 1.3; padding: 2px 6px; border-radius: 6px; background: {{it.bg}}; color: {{it.fg}}">{{it.t}}</span>
+                </sc-for>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+      </section>
+
+      <aside style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+        <section style="background: #FFFFFF; border: 1px solid #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); border-radius: 20px; padding: 22px">
+          <div style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #5E5E5E">Hoje · domingo, 20</div>
+          <div style="display: flex; flex-direction: column; margin-top: 12px">
+            <sc-for list="{{today}}" as="a" hint-placeholder-count="3">
+              <div style="display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; border-top: 1px solid #EFEFEF">
+                <span style="width: 52px; flex-shrink: 0; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; color: #5E5E5E; padding-top: 2px">{{a.time}}</span>
+                <span style="flex: 1; font-size: 15px; line-height: 1.35">{{a.t}}</span>
+                <span style="font-size: 12px; padding: 2px 8px; border-radius: 999px; background: {{a.bg}}; color: #141414; white-space: nowrap">{{a.tag}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+        <section style="background: #FFFFFF; border: 1px solid #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); border-radius: 20px; padding: 22px">
+          <div style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #5E5E5E">Prazos deste mês</div>
+          <div style="display: flex; flex-direction: column; margin-top: 12px">
+            <div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #EFEFEF; font-size: 14px"><span>Entrega do capítulo 2</span><span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px">29/12</span></div>
+            <div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #EFEFEF; font-size: 14px"><span>Relatório da bolsa</span><span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px">05/01</span></div>
+            <div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #EFEFEF; font-size: 14px"><span>APOL de Estrutura de Dados</span><span style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px">10/01</span></div>
+          </div>
+        </section>
+        <div style="font-size: 13px; line-height: 1.5; color: #5E5E5E; padding: 0 4px">Eventos das demandas fixas aparecem tracejados. Se algo mudar de horário, o app avisa antes e mantém o resto do dia igual.</div>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { view: 'semana' }; }
+  renderVals() {
+    const view = this.state.view;
+    const PX = 44, START = 7;
+    const kinds = {
+      aula: { bg: '#141414', fg: '#FFFFFF', bd: '0' },
+      estudo: { bg: '#FFFFFF', fg: '#141414', bd: '1px solid #D9D9D9' },
+      fixa: { bg: '#F3F3F3', fg: '#3D3D3D', bd: '1px dashed #B3B3B3' },
+      agora: { bg: '#DCF56E', fg: '#141414', bd: '0' }
+    };
+    const fmt = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0');
+    const E = (s, e, t, k) => ({ s, e, t, k });
+    const week = [
+      [E(8, 17, 'Trabalho', 'fixa'), E(19, 21, 'Aula de Redes', 'aula')],
+      [E(8, 17, 'Trabalho', 'fixa'), E(19, 20.5, 'Estudo UNINTER', 'estudo')],
+      [E(8, 17, 'Trabalho', 'fixa'), E(19, 20, 'Reunião', 'estudo')],
+      [E(8, 17, 'Trabalho', 'fixa'), E(19, 21, 'Aula de Redes', 'aula')],
+      [E(8, 17, 'Trabalho', 'fixa'), E(17, 18, 'Backup', 'fixa')],
+      [E(10, 11.5, 'Revisar capítulo 2', 'estudo'), E(15, 16, 'Orientação', 'estudo')],
+      [E(8, 9, 'Caminhada', 'fixa'), E(14, 16, 'Simulado de Redes', 'agora'), E(18, 19, 'Revisar semana', 'fixa')]
+    ];
+    const dows = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+    const days = week.map((evs, i) => {
+      const today = i === 6;
+      return {
+        dow: dows[i], num: String(14 + i), isToday: today,
+        hbg: today ? '#141414' : 'transparent', hfg: today ? '#FFFFFF' : '#141414',
+        colbg: today ? '#FAFAFA' : 'transparent',
+        events: evs.map((ev) => ({ ...kinds[ev.k], t: ev.t, when: fmt(ev.s) + '–' + fmt(ev.e),
+          long: (ev.e - ev.s) >= 1.4, pad: (ev.e - ev.s) >= 1.4 ? '6px 8px' : '5px 8px', ws: (ev.e - ev.s) >= 1.4 ? 'normal' : 'nowrap',
+          top: ((ev.s - START) * PX) + 'px', h: ((ev.e - ev.s) * PX - 4) + 'px' }))
+      };
+    });
+    const hours = [], lines = [];
+    for (let h = START; h < 21; h++) { hours.push({ lab: String(h).padStart(2, '0') + 'h', top: ((h - START) * PX - 6) + 'px' }); lines.push({ top: ((h - START) * PX) + 'px' }); }
+    const marks = {
+      9: [['Prova de Redes (sim.)', 'g']], 16: [['Entrega parcial', 'g']], 20: [['Simulado de Redes', 'l']],
+      23: [['Reunião do grupo', 'g']], 25: [['Natal', 'g']], 29: [['Entrega cap. 2', 'b']]
+    };
+    const cells = [];
+    for (let i = 0; i < 35; i++) {
+      const n = i; // Dec 1 2026 is a Tuesday: index 1
+      const day = i - 0;
+      const real = i >= 1 && i <= 31 ? i : null;
+      const isToday = real === 20;
+      cells.push({
+        n: real ? String(real) : '',
+        bg: real ? '#FFFFFF' : 'transparent',
+        nbg: isToday ? '#141414' : 'transparent', nfg: isToday ? '#FFFFFF' : '#141414',
+        items: (marks[real] || []).map(([t, c]) => ({ t, bg: c === 'b' ? '#141414' : (c === 'l' ? '#DCF56E' : '#F0F0F0'), fg: c === 'b' ? '#FFFFFF' : '#141414' }))
+      });
+    }
+    const views = [['semana', 'Semana'], ['mes', 'Mês']].map(([id, label]) => ({
+      label, on: view === id ? 'true' : 'false', bg: view === id ? '#FFFFFF' : 'transparent',
+      fw: view === id ? 600 : 400, sh: view === id ? '0 1px 3px rgba(0,0,0,.1)' : 'none',
+      pick: () => this.setState({ view: id }) }));
+    return {
+      views, isWeek: view === 'semana', isMonth: view === 'mes',
+      days, hours, lines, nowTop: ((14 + 39 / 60 - START) * PX) + 'px',
+      dowNames: dows.map((t) => ({ t })), cells,
+      today: [
+        { time: '08:00', t: 'Caminhada', tag: 'fixa', bg: '#F0F0F0' },
+        { time: '14:00', t: 'Simulado de Redes', tag: 'agora', bg: '#DCF56E' },
+        { time: '18:00', t: 'Revisar a semana e planejar a próxima', tag: 'fixa', bg: '#F0F0F0' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

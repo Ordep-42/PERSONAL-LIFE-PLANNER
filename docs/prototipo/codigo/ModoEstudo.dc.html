@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Planner · Modo estudo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EDEDED}
+a{color:#141414;text-decoration:none}a:hover{color:#141414}
+button,input{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 800px; font-family: 'Geist', system-ui, sans-serif; color: #141414; background: #EDEDED; display: flex; flex-direction: column">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 16px 40px; background: #141414; color: #EDEDED">
+    <a href="Main.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; color: #BDBDBD; font-size: 15px">‹ Sair do modo estudo</a>
+    <div style="flex: 1 1 300px; font-size: 17px"><strong>Sessão de estudo</strong> · Redes de Computadores · Camada de transporte</div>
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span style="font-size: 14px; color: #BDBDBD">Bloco 1 de 2</span>
+      <span style="font-size: 28px; font-weight: 300; letter-spacing: -0.03em; font-variant-numeric: tabular-nums">31:08</span>
+    </div>
+  </header>
+
+  <main style="flex: 1; padding: 28px 40px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+    <section aria-label="Material" style="flex: 3 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); border-radius: 16px; padding: 28px 32px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; color: #5E5E5E">
+        <span>Fonte: Apostila do IMD, cap. 3 · página 42 de 88</span>
+        <button type="button" style="margin-left: auto; min-height: 40px; padding: 0 14px; border-radius: 9px; border: 1px solid #D9D9D9; background: #FFFFFF; font-size: 14px; color: #141414">Ouvir a página</button>
+      </div>
+      <h1 style="margin: 0; font-size: 28px; line-height: 1.25">3.4 TCP e UDP</h1>
+      <p style="margin: 0; font-size: 18px; line-height: 1.75; color: #2A2A2A">O TCP garante que os dados cheguem na ordem certa e sem perdas. Para isso ele abre uma conexão antes de enviar, confirma cada pedaço recebido e reenvia o que se perdeu. <mark style="background: #DCF56E; padding: 0 3px; border-radius: 3px">O UDP não faz nenhuma dessas confirmações</mark>, por isso é mais rápido e usado em chamadas de voz e jogos.</p>
+      <p style="margin: 0; font-size: 18px; line-height: 1.75; color: #2A2A2A">[CONTINUAÇÃO DO MATERIAL]</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; padding-top: 8px; border-top: 1px solid #EFEFEF">
+        <button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #D9D9D9; background: #FFFFFF; font-size: 15px">Destacar</button>
+        <button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #D9D9D9; background: #FFFFFF; font-size: 15px">Virar flashcard</button>
+        <button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #D9D9D9; background: #FFFFFF; font-size: 15px">Anotar à mão</button>
+      </div>
+    </section>
+
+    <section aria-label="Assistente de estudo" style="flex: 2 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+      <div style="background: #FFFFFF; border: 1px solid #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+          <h2 style="margin: 0; font-size: 18px">Assistente de estudo</h2>
+          <span style="font-size: 13px; padding: 3px 10px; border-radius: 999px; background: #F0F0F0; color: #141414">IA open source · servidor de vocês</span>
+        </div>
+        <div style="align-self: flex-end; max-width: 88%; background: #F0F0F0; padding: 12px 14px; border-radius: 12px 12px 4px 12px; font-size: 15px; line-height: 1.45">🎙 “Por que o UDP é usado em chamada de voz?”</div>
+        <div style="max-width: 94%; background: #F5F5F5; padding: 12px 14px; border-radius: 12px 12px 12px 4px; font-size: 15px; line-height: 1.55">Porque numa chamada é melhor perder um pedacinho do som do que esperar ele ser reenviado. O atraso atrapalharia mais que a perda. <span style="font-size: 13px; color: #141414; background: #F0F0F0; padding: 1px 7px; border-radius: 6px">Apostila, p. 42</span></div>
+        <button type="button" style="align-self: flex-start; min-height: 40px; padding: 0 14px; border-radius: 9px; border: 1px solid #D9D9D9; background: #FFFFFF; font-size: 14px">Ouvir a resposta</button>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px; border-radius: 14px; background: {{micPanel}}">
+          <button type="button" onClick="{{toggleMic}}" aria-pressed="{{micOn}}" aria-label="{{micLabel}}" style="width: 80px; height: 80px; border-radius: 50%; border: 0; background: {{micBg}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+          </button>
+          <div style="font-size: 15px; font-weight: 600">{{micText}}</div>
+          <div style="font-size: 13px; color: #5E5E5E; text-align: center">{{micHint}}</div>
+        </div>
+      </div>
+
+      <div style="background: #FFFFFF; border: 1px solid #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(0,0,0,.06); border-radius: 16px; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px">No fim do bloco: 3 perguntas</h2>
+        <div style="font-size: 15px; line-height: 1.5">Qual protocolo confirma o recebimento de cada pedaço?</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <sc-for list="{{answers}}" as="a" hint-placeholder-count="2">
+            <button type="button" onClick="{{a.pick}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: {{a.border}}; background: {{a.bg}}; color: {{a.fg}}; font-size: 15px; font-weight: 600">{{a.label}}</button>
+          </sc-for>
+        </div>
+        <div style="font-size: 14px; color: #3D3D3D; min-height: 20px">{{feedback}}</div>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":800}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { mic: false, pick: null }; }
+  renderVals() {
+    const { mic, pick } = this.state;
+    const answers = ['TCP', 'UDP'].map((label) => {
+      const chosen = pick === label;
+      const right = label === 'TCP';
+      return { label,
+        bg: chosen ? (right ? '#141414' : '#8C8C8C') : '#FFFFFF',
+        fg: chosen ? '#FFFFFF' : '#141414',
+        border: chosen ? '0' : '1px solid #D9D9D9',
+        pick: () => this.setState({ pick: label }) };
+    });
+    return {
+      micOn: mic ? 'true' : 'false',
+      micLabel: mic ? 'Parar de ouvir' : 'Falar uma pergunta',
+      micBg: mic ? '#3D3D3D' : '#141414',
+      micPanel: mic ? '#F2FBD0' : '#EDEDED',
+      micText: mic ? 'Ouvindo… toque de novo para parar' : 'Toque e fale sua pergunta',
+      micHint: mic ? 'A voz é transcrita no servidor de vocês e não sai dele.' : 'Também dá para ditar anotações e criar tarefas falando.',
+      toggleMic: () => this.setState({ mic: !mic }),
+      answers,
+      feedback: pick === null ? '' : (pick === 'TCP' ? 'Certo. O TCP confirma cada pedaço e reenvia o que se perdeu.' : 'Ainda não. O UDP não confirma nada. Releia o trecho destacado.')
+    };
+  }
+}
+</script>
+</body>
+</html>
