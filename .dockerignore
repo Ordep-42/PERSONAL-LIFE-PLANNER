@@ -1,0 +1,19 @@
+# O que NÃO entra na imagem Docker.
+node_modules
+**/node_modules
+**/.next
+.git
+.claude
+.devcontainer
+.vscode
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+playwright-report
+test-results
+docs
+LEIA-ME-PRIMEIRO.md
+PROMPT-INICIAL.md
+PROXIMOS-PROMPTS.md

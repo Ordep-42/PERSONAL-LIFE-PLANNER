@@ -7,6 +7,7 @@
 # Eles passam a ser usados a partir da Fase 2.
 #
 # "profiles": serviços com um perfil só sobem quando você pede.
+#   App em produção:      docker compose --project-directory . -f infra/docker-compose.yml --profile app up -d --build
 #   IA (Ollama):          docker compose --project-directory . -f infra/docker-compose.yml --profile ia up -d
 #   Arquivos (S3 local):  docker compose --project-directory . -f infra/docker-compose.yml --profile arquivos up -d
 #
@@ -16,6 +17,18 @@
 name: planner
 
 services:
+  # O próprio app, em modo de produção, em http://localhost:8080 (a mesma porta do app do grupo).
+  # Fica no perfil "app": no dia a dia de desenvolvimento use "pnpm dev".
+  # AINDA NÃO TESTADO nesta máquina (não tem Docker). O build "standalone" foi testado fora do Docker.
+  web:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:3000"
+
   # Banco de dados principal. A imagem já vem com a extensão pgvector (busca da IA).
   postgres:
     image: pgvector/pgvector:pg16

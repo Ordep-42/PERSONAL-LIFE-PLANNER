@@ -1,6 +1,17 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
+/*
+ * Build para o Docker: com NEXT_OUTPUT=standalone o Next gera uma pasta com tudo o que o app
+ * precisa para rodar sozinho (.next/standalone). O Dockerfile da raiz liga esta variável.
+ * Sem ela (pnpm dev, pnpm build, pnpm start) nada muda.
+ */
+const standalone = process.env.NEXT_OUTPUT === "standalone";
+
 const nextConfig: NextConfig = {
+  ...(standalone
+    ? { output: "standalone" as const, outputFileTracingRoot: path.join(__dirname, "../..") }
+    : {}),
   // Padrões do Next.js 16.5: o Next monta antes tudo que é fixo na página.
   cacheComponents: true,
   partialPrefetching: true,
