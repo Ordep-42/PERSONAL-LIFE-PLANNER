@@ -96,14 +96,17 @@ p {
   margin: 0;
 }
 
-/* Vidro: fundo translúcido com desfoque. Usado no menu lateral e nos balões. */
+/* Vidro: fundo translúcido com desfoque, reflexo diagonal e fio de luz na borda de cima.
+   Usado no menu lateral e na barra do celular. */
 @utility glass {
-  background: var(--glass);
+  background: var(--glass-sheen), var(--glass);
   /* Só a forma padrão: o compilador de CSS acrescenta o prefixo do Safari sozinho.
      Escrever as duas linhas à mão fazia o compilador apagar as duas. */
-  backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(180%);
   border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 0 var(--glass-edge);
 }
 
 /* Rótulo mono em maiúsculas (DESIGN.md, seção 1, Tipografia). */
@@ -136,8 +139,10 @@ p {
   border: 0;
 }
 
-/* Barra de rolagem fina e discreta. Usada no menu lateral quando a janela é baixa. */
-@utility thin-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: var(--hollow) transparent;
+/* Rola sem mostrar a barra de rolagem (a roda do mouse, o toque e o teclado continuam rolando). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }

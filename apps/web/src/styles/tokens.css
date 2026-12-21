@@ -63,7 +63,16 @@
   --glass-border: rgba(255, 255, 255, 0.75);
   --glass-border-strong: rgba(255, 255, 255, 0.95);
   --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
-  --glass-rule: rgba(0, 0, 0, 0.18);
+  --glass-rule: rgba(0, 0, 0, 0.14);
+  /* brilho do vidro: reflexo diagonal, fio de luz na borda e luz que segue o cursor */
+  --glass-sheen: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.6) 0%,
+    rgba(255, 255, 255, 0) 42%,
+    rgba(255, 255, 255, 0.24) 100%
+  );
+  --glass-edge: rgba(255, 255, 255, 0.95);
+  --glass-glow: rgba(255, 255, 255, 0.8);
 
   /* fonte do corpo (muda nos modos Sobrecarga e Baixo estímulo) */
   --font-body: var(--font-geist-sans);
@@ -106,7 +115,15 @@
   --glass-tip: color-mix(in srgb, var(--surface) 90%, transparent);
   --glass-border: color-mix(in srgb, var(--surface) 85%, transparent);
   --glass-border-strong: color-mix(in srgb, var(--surface) 95%, var(--text));
-  --glass-rule: color-mix(in srgb, var(--text) 20%, transparent);
+  --glass-rule: color-mix(in srgb, var(--text) 16%, transparent);
+  --glass-sheen: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--text) 10%, transparent) 0%,
+    transparent 42%,
+    color-mix(in srgb, var(--text) 5%, transparent) 100%
+  );
+  --glass-edge: color-mix(in srgb, var(--text) 24%, transparent);
+  --glass-glow: color-mix(in srgb, var(--text) 14%, transparent);
 }
 
 /* ---------- Modo Foco (trabalho profundo) ---------- */

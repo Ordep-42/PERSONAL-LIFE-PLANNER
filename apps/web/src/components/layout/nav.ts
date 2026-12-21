@@ -151,9 +151,13 @@ export function activeNavId(pathname: string): string | null {
   return match?.id ?? null;
 }
 
-/** Alturas das linhas do menu, em pixels (DESIGN.md, seção 3, "Medidas"). */
-export const ROW_HEIGHT = { head: 26, item: 44, sub: 38 } as const;
-export const ROW_GAP = 4;
+/**
+ * Alturas das linhas do menu, em pixels (DESIGN.md, seção 3, "Medidas").
+ * O item mantém 44px, que é o alvo de toque mínimo; o título de seção e o subitem são mais baixos.
+ */
+export const ROW_HEIGHT = { head: 22, item: 44, sub: 36 } as const;
+/** As linhas ficam encostadas: o respiro vem da pílula, que é 4px menor que a linha. */
+export const ROW_GAP = 0;
 
 export type RowPosition = { top: number; height: number };
 
