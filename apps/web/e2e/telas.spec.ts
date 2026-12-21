@@ -86,10 +86,14 @@ for (const rota of ROTAS) {
         if (!visible(el)) continue;
         const rect = el.getBoundingClientRect();
         const before = window.getComputedStyle(el, "::before");
-        const extra = before.content !== "none" ? 8 : 0;
+        // Altura da área de toque: a do próprio botão ou a da área invisível (::before), a maior.
+        const touchHeight =
+          before.content !== "none"
+            ? Math.max(rect.height, parseFloat(before.height) || 0)
+            : rect.height;
         // Opções dentro de um grupo em pílula somam o espaço interno do grupo (4px em cima e embaixo).
         const inGroup = el.parentElement?.getAttribute("role") === "radiogroup" ? 8 : 0;
-        if (rect.height + extra + inGroup < 43.5) {
+        if (touchHeight + inGroup < 43.5) {
           found.push(`alvo de toque com ${Math.round(rect.height)}px: ${nameOf(el).slice(0, 40)}`);
         }
       }
