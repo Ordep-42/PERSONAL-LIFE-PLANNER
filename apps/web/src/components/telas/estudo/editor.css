@@ -1,0 +1,122 @@
+/*
+ * Estilos do TEXTO do documento (o que fica dentro do editor Tiptap).
+ * O Tiptap cria o HTML sozinho (h2, p, mark, ul...), então não dá para pôr classes do
+ * Tailwind em cada elemento. Por isso estilizamos aqui, pela classe .note-content.
+ * As cores vêm das variáveis do tokens.css, então acompanham o modo de tela.
+ */
+.note-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border-radius: 8px;
+  min-height: 120px;
+  overflow-wrap: anywhere;
+}
+
+/* Contorno de foco do editor inteiro: afastado do texto para não atrapalhar a leitura. */
+.note-content:focus-visible {
+  outline-offset: 8px;
+}
+
+.note-content h2 {
+  margin: 8px 0 0;
+  font-size: 30px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.note-content h3 {
+  margin: 8px 0 0;
+  font-size: 21px;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.note-content p {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--text-2);
+}
+
+/* Marca-texto: cor de destaque (limão no modo Calmo). */
+.note-content mark {
+  background: var(--hi);
+  color: var(--on-hi);
+  padding: 0 3px;
+  border-radius: 3px;
+}
+
+.note-content ul:not([data-type="taskList"]),
+.note-content ol {
+  margin: 0;
+  padding-left: 24px;
+}
+
+/* Lista de tarefas: cada tarefa é uma caixa cinza com a caixinha de marcar. */
+.note-content ul[data-type="taskList"] {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.note-content li[data-type="taskItem"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+/* A caixinha tem 18px, mas a área de toque ao redor tem 44px (regra do projeto). */
+.note-content li[data-type="taskItem"] > label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -12px -10px -12px -14px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.note-content li[data-type="taskItem"] > label input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.note-content li[data-type="taskItem"] > div {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.note-content li[data-type="taskItem"] > div p {
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.note-content li[data-type="taskItem"][data-checked="true"] > div p {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* Etiqueta fixa: toda tarefa escrita no documento vira um cartão no quadro de Projetos. */
+.note-content li[data-type="taskItem"]::after {
+  content: "vira cartão no quadro";
+  font-size: 13px;
+  color: var(--text);
+  background: var(--chip);
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
