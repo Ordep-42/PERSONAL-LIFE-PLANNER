@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Personal Life Planner">
+  <rect width="512" height="512" rx="112" fill="#141414"/>
+  <g fill="none" stroke="#dcf56e" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M136 168h240v208H136zM136 232h240M196 120v64M316 120v64"/>
+    <path d="M196 300l40 40 80-88"/>
+  </g>
+</svg>
