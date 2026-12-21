@@ -12,3 +12,5 @@ next-env.d.ts
 
 # textos em Markdown ficam como foram escritos (o README começa com o texto do grupo, sem alterar)
 *.md
+# Arquivos prontos de terceiros (leitor de PDF)
+apps/web/public/pdfjs

@@ -42,3 +42,6 @@ PROXIMOS-PROMPTS.md
 
 # configuração local das ferramentas de IA (não faz parte do projeto)
 .claude/
+
+# leitor de PDF: arquivos copiados do pdf.js toda vez que roda "pnpm dev" ou "pnpm build"
+apps/web/public/pdfjs/

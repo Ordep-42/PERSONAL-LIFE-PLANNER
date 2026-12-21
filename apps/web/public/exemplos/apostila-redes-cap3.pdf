@@ -1,0 +1,103 @@
+%PDF-1.4
+%âãÏÓ
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Lang (pt-BR) >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R 10 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 813 >>
+stream
+0.11 g
+BT /F3 8 Tf 54 772 Td (CAPÍTULO 3 · CAMADA DE TRANSPORTE) Tj ET
+BT /F2 17 Tf 54 742 Td (3.4 Estabelecimento de conexão) Tj ET
+BT /F1 12.5 Tf 54 708 Td (Antes de enviar dados, o TCP realiza um procedimento chamado) Tj ET
+BT /F1 12.5 Tf 54 687 Td (three-way handshake, no qual cliente e servidor trocam três) Tj ET
+BT /F1 12.5 Tf 54 666 Td (segmentos.) Tj ET
+BT /F1 12.5 Tf 54 634 Td (O cliente envia SYN, o servidor responde SYN-ACK e o cliente) Tj ET
+BT /F1 12.5 Tf 54 613 Td (confirma com ACK. Só então a transferência começa.) Tj ET
+BT /F1 12.5 Tf 54 581 Td (Esse processo garante que os dois lados estão prontos e) Tj ET
+BT /F1 12.5 Tf 54 560 Td (sincroniza os números de sequência usados depois.) Tj ET
+BT /F1 12.5 Tf 54 528 Td ([CONTINUAÇÃO DO MATERIAL]) Tj ET
+0.54 g
+BT /F3 8 Tf 294.5 36 Td (1) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 911 >>
+stream
+0.11 g
+BT /F3 8 Tf 54 772 Td (CAPÍTULO 3 · CAMADA DE TRANSPORTE) Tj ET
+BT /F2 17 Tf 54 742 Td (3.5 Encerramento de conexão) Tj ET
+BT /F1 12.5 Tf 54 708 Td (Para encerrar, cada lado avisa que não tem mais dados para) Tj ET
+BT /F1 12.5 Tf 54 687 Td (enviar. Quem quer fechar envia um segmento FIN e o outro lado) Tj ET
+BT /F1 12.5 Tf 54 666 Td (confirma com ACK.) Tj ET
+BT /F1 12.5 Tf 54 634 Td (Como a conexão tem dois sentidos, o encerramento costuma usar) Tj ET
+BT /F1 12.5 Tf 54 613 Td (quatro segmentos: FIN e ACK em um sentido, FIN e ACK no outro.) Tj ET
+BT /F1 12.5 Tf 54 581 Td (Depois do último ACK, quem fechou primeiro espera um tempo) Tj ET
+BT /F1 12.5 Tf 54 560 Td (antes de liberar a porta. Isso evita confundir segmentos) Tj ET
+BT /F1 12.5 Tf 54 539 Td (atrasados com os de uma conexão nova.) Tj ET
+BT /F1 12.5 Tf 54 507 Td ([CONTINUAÇÃO DO MATERIAL]) Tj ET
+0.54 g
+BT /F3 8 Tf 294.5 36 Td (2) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 11 0 R >>
+endobj
+11 0 obj
+<< /Length 763 >>
+stream
+0.11 g
+BT /F3 8 Tf 54 772 Td (CAPÍTULO 3 · CAMADA DE TRANSPORTE) Tj ET
+BT /F2 17 Tf 54 742 Td (3.6 UDP: envio sem conexão) Tj ET
+BT /F1 12.5 Tf 54 708 Td (O UDP não estabelece conexão. Ele coloca os dados em um) Tj ET
+BT /F1 12.5 Tf 54 687 Td (datagrama e envia, sem esperar confirmação do outro lado.) Tj ET
+BT /F1 12.5 Tf 54 655 Td (Por isso o UDP é mais simples e mais rápido, mas não garante) Tj ET
+BT /F1 12.5 Tf 54 634 Td (a entrega nem a ordem dos datagramas.) Tj ET
+BT /F1 12.5 Tf 54 602 Td (Ele é usado quando perder um pouco de informação é aceitável,) Tj ET
+BT /F1 12.5 Tf 54 581 Td (como em chamadas de voz, vídeo ao vivo e consultas de DNS.) Tj ET
+BT /F1 12.5 Tf 54 549 Td ([FIM DO MATERIAL DE EXEMPLO]) Tj ET
+0.54 g
+BT /F3 8 Tf 294.5 36 Td (3) Tj ET
+endstream
+endobj
+12 0 obj
+<< /Title (Apostila de Redes - cap. 3 \(exemplo\)) /Producer (Personal Life Planner) >>
+endobj
+xref
+0 13
+0000000000 65535 f 
+0000000015 00000 n 
+0000000078 00000 n 
+0000000148 00000 n 
+0000000247 00000 n 
+0000000345 00000 n 
+0000000440 00000 n 
+0000000586 00000 n 
+0000001450 00000 n 
+0000001596 00000 n 
+0000002558 00000 n 
+0000002706 00000 n 
+0000003521 00000 n 
+trailer
+<< /Size 13 /Root 1 0 R /Info 12 0 R >>
+startxref
+3625
+%%EOF

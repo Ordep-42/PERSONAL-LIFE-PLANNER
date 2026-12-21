@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // Relatórios dos testes de tela (Playwright):
     "playwright-report/**",
     "test-results/**",
+    // Arquivos prontos de terceiros (leitor de PDF), copiados por scripts/copiar-worker-pdf.mjs:
+    "public/pdfjs/**",
   ]),
 ]);
 
