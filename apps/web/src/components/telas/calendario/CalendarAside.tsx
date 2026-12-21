@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { AgendaItem } from "@planner/shared/schemas/event";
 import { Card, Label } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -7,10 +8,12 @@ type CalendarAsideProps = {
   todayLabel: string;
   agenda: readonly AgendaItem[];
   deadlines: ReadonlyArray<{ id: string; title: string; dateLabel: string }>;
+  /** Cartão extra no fim da coluna (a lista dos eventos criados pela pessoa). */
+  children?: ReactNode;
 };
 
 /** Coluna direita do Calendário: a lista de hoje, os prazos do mês e a explicação do tracejado. */
-export function CalendarAside({ todayLabel, agenda, deadlines }: CalendarAsideProps) {
+export function CalendarAside({ todayLabel, agenda, deadlines, children }: CalendarAsideProps) {
   return (
     <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-[18px]">
       <Card as="section" aria-label={todayLabel} padding="none" className="p-[22px]">
@@ -53,6 +56,8 @@ export function CalendarAside({ todayLabel, agenda, deadlines }: CalendarAsidePr
           ))}
         </ul>
       </Card>
+
+      {children}
 
       <p className="text-muted px-1 text-[13px] leading-normal">
         Eventos das demandas fixas aparecem tracejados. Se algo mudar de horário, o app avisa antes

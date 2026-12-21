@@ -1,5 +1,12 @@
 import type { CalendarEvent } from "@planner/shared/schemas/event";
-import { GRID_HEIGHT, formatClockBR, hourMarks, isHappeningNow, nowLineTop } from "@/lib/calendar";
+import {
+  GRID_HEIGHT,
+  formatClockBR,
+  hourMarks,
+  isHappeningNow,
+  layoutDayEvents,
+  nowLineTop,
+} from "@/lib/calendar";
 import { cn } from "@/lib/cn";
 import { WeekEvent } from "./WeekEvent";
 
@@ -59,7 +66,7 @@ export function WeekView({ days, events, now }: WeekViewProps) {
 
         {days.map((day) => {
           const today = day.date === now.date;
-          const dayEvents = events.filter((event) => event.date === day.date);
+          const dayEvents = layoutDayEvents(events.filter((event) => event.date === day.date));
           return (
             <div
               key={day.date}
@@ -90,10 +97,11 @@ export function WeekView({ days, events, now }: WeekViewProps) {
               ) : null}
 
               <ul className="m-0 list-none p-0">
-                {dayEvents.map((event) => (
+                {dayEvents.map(({ event, indent }) => (
                   <WeekEvent
                     key={event.id}
                     event={event}
+                    indent={indent}
                     happeningNow={isHappeningNow(event, now)}
                   />
                 ))}

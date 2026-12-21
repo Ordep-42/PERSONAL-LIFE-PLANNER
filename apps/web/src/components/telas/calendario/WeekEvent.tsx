@@ -6,7 +6,12 @@ type WeekEventProps = {
   event: CalendarEvent;
   /** `true` quando o evento está acontecendo agora (fica na cor de destaque). */
   happeningNow: boolean;
+  /** Recuo (0 a 3) quando o evento começa enquanto outro ainda não acabou. */
+  indent?: number;
 };
+
+/** Cada nível de recuo empurra o evento 14px para a direita. */
+const INDENT_PX = 14;
 
 /** Aparência por tipo (DESIGN.md 5.2). A demanda fixa é a única tracejada. */
 const KIND_CLASSES: Record<CalendarEvent["kind"], string> = {
@@ -22,7 +27,7 @@ const KIND_NAME: Record<CalendarEvent["kind"], string> = {
 };
 
 /** Um evento na grade da semana, posicionado pelo horário. */
-export function WeekEvent({ event, happeningNow }: WeekEventProps) {
+export function WeekEvent({ event, happeningNow, indent = 0 }: WeekEventProps) {
   const { top, height } = eventBox(event.start, event.end);
   const short = isShortEvent(event.start, event.end);
   const range = formatEventRange(event.start, event.end);
@@ -33,11 +38,11 @@ export function WeekEvent({ event, happeningNow }: WeekEventProps) {
       // e é lido pelo leitor de tela (texto escondido logo abaixo).
       title={`${event.title} · ${range}`}
       className={cn(
-        "absolute right-[3px] left-[3px] z-[1] box-border overflow-hidden rounded-[10px]",
+        "absolute right-[3px] z-[1] box-border overflow-hidden rounded-[10px]",
         short ? "px-2 py-[5px]" : "px-2 py-1.5",
         happeningNow ? "bg-hi text-on-hi border border-transparent" : KIND_CLASSES[event.kind],
       )}
-      style={{ top, height }}
+      style={{ top, height, left: 3 + indent * INDENT_PX }}
     >
       <div
         className={cn(

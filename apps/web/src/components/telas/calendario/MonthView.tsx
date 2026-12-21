@@ -15,6 +15,9 @@ type MonthViewProps = {
 
 const DOW_NAMES = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
 
+/** Cada dia mostra até 2 marcações. O resto vira o texto "e mais N" (a visão Agenda mostra tudo). */
+const MAX_MARKS = 2;
+
 /** Cores das marcações: prazo em preto, evento neutro, "agora" em destaque. */
 const TONE_CLASSES: Record<MonthMark["tone"], string> = {
   prazo: "bg-accent text-on-accent",
@@ -49,7 +52,9 @@ export function MonthView({ year, month, name, today, marks }: MonthViewProps) {
             return <li key={`vazio-${index}`} aria-hidden="true" className="min-h-[104px]" />;
           }
           const isToday = day === today;
-          const dayMarks = marks.filter((mark) => mark.day === day).slice(0, 2);
+          const allMarks = marks.filter((mark) => mark.day === day);
+          const dayMarks = allMarks.slice(0, MAX_MARKS);
+          const hidden = allMarks.length - dayMarks.length;
           return (
             <li key={day} className="bg-surface flex min-h-[104px] flex-col gap-1 rounded-xl p-2">
               <span
@@ -61,9 +66,9 @@ export function MonthView({ year, month, name, today, marks }: MonthViewProps) {
                 {day}
                 {isToday ? <span className="visually-hidden"> (hoje)</span> : null}
               </span>
-              {dayMarks.map((mark) => (
+              {dayMarks.map((mark, markIndex) => (
                 <span
-                  key={mark.title}
+                  key={`${markIndex}-${mark.title}`}
                   className={cn(
                     "rounded-md px-1.5 py-0.5 text-[11px] leading-[1.3]",
                     TONE_CLASSES[mark.tone],
@@ -73,6 +78,12 @@ export function MonthView({ year, month, name, today, marks }: MonthViewProps) {
                   <span className="visually-hidden"> ({TONE_NAME[mark.tone]})</span>
                 </span>
               ))}
+              {hidden > 0 ? (
+                <span className="text-ink-2 px-1.5 text-[11px] leading-[1.3]">
+                  e mais {hidden}
+                  <span className="visually-hidden"> neste dia</span>
+                </span>
+              ) : null}
             </li>
           );
         })}
