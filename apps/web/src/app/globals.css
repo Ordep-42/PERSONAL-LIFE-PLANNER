@@ -99,8 +99,9 @@ p {
 /* Vidro: fundo translúcido com desfoque. Usado no menu lateral e nos balões. */
 @utility glass {
   background: var(--glass);
+  /* Só a forma padrão: o compilador de CSS acrescenta o prefixo do Safari sozinho.
+     Escrever as duas linhas à mão fazia o compilador apagar as duas. */
   backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
 }

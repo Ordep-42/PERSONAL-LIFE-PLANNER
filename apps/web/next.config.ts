@@ -6,8 +6,9 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // O pacote @planner/shared é TypeScript puro; o Next compila junto com o app.
   transpilePackages: ["@planner/shared"],
-  // O selo do Next (só em desenvolvimento) fica à direita para não cobrir o menu.
-  devIndicators: { position: "bottom-right" },
+  // O selo redondo do Next (só em desenvolvimento) fica desligado: ele cobria o avatar do menu
+  // no computador e o botão "Mais" no celular. Os erros continuam aparecendo na tela normalmente.
+  devIndicators: false,
   // A página inicial "/" só leva para a tela Hoje.
   async redirects() {
     return [{ source: "/", destination: "/hoje", permanent: false }];

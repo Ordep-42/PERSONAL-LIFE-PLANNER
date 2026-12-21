@@ -33,6 +33,9 @@ export function MobileNav() {
     <nav
       aria-label="Menu principal"
       className="glass fixed right-2 bottom-2 left-2 z-40 flex items-stretch justify-between rounded-[24px] px-1.5 py-1.5 md:hidden"
+      // Vidro mais fechado que o do menu lateral: aqui o conteúdo da tela sempre passa por baixo,
+      // e os rótulos precisam continuar legíveis mesmo sobre um cartão escuro.
+      style={{ background: "var(--glass-tip)" }}
     >
       {barItems.map((item) => {
         const active = item.id === activeId;
