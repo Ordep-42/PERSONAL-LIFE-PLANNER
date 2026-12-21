@@ -8,6 +8,7 @@ import { cycleProgress } from "@/lib/kanban";
 import { useKanbanStore } from "@/lib/store/kanban";
 import { BoardView } from "./BoardView";
 import { CycleBar } from "./CycleBar";
+import { OtherProjects } from "./OtherProjects";
 import { TaskListView } from "./TaskListView";
 
 type ProjectViewId = "quadro" | "lista" | "calendario";
@@ -63,6 +64,8 @@ export function ProjectScreen() {
           </p>
         </Card>
       ) : null}
+
+      <OtherProjects />
     </PageShell>
   );
 }
