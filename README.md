@@ -74,7 +74,7 @@ pnpm dev         # sobe o app em http://localhost:3000
 | `pnpm lint` | Procura problemas no código (ESLint) |
 | `pnpm typecheck` | Confere os tipos do TypeScript |
 | `pnpm test` | Roda os testes de unidade (Vitest) |
-| `pnpm test:telas` | Roda os testes de tela (Playwright): abre as 15 telas em 3 tamanhos (celular 390px, tablet 768px, computador 1440px) e confere título, largura e acessibilidade básica. Usa o Google Chrome instalado na máquina |
+| `pnpm test:telas` | Roda os testes de tela (Playwright): abre as 27 telas em 3 tamanhos e testa as ações principais (criar tarefa, evento, nota, enviar arquivo, backup...) (celular 390px, tablet 768px, computador 1440px) e confere título, largura e acessibilidade básica. Usa o Google Chrome instalado na máquina |
 | `pnpm format` | Arruma a formatação (Prettier) |
 | `pnpm infra:up` / `pnpm infra:down` | Liga e desliga os serviços do Docker (Postgres, Redis, Mailpit) |
 | `pnpm db:migrate` / `pnpm db:seed` | Ainda não fazem nada. O banco entra na Fase 2 |
@@ -89,33 +89,105 @@ Quando for usar o Docker (Fase 2 em diante): `cp .env.example .env` e depois `pn
 | `apps/web` | O app web (Next.js). Telas em `src/app`, componentes em `src/components`, lógica em `src/lib` |
 | `packages/shared` | Tipos, schemas Zod e dados de exemplo (`src/mocks`) |
 | `packages/db` | Banco de dados (Prisma). Será usado na Fase 2 |
-| `infra` | `docker-compose.yml` com os serviços de apoio |
+| `infra` | `docker-compose.yml` com os serviços de apoio e, no perfil `app`, o próprio app em produção |
+| `Dockerfile` e `.devcontainer` | Imagem de produção do app e ambiente de desenvolvimento em contêiner |
 | `docs` | Documentação e o protótipo de referência |
 
-## Telas (Fase 1) e como testar cada uma
+## Telas e como testar cada uma
 
-Rode `pnpm dev` e abra o endereço. Os dados são de exemplo e voltam ao estado inicial quando você recarrega a página. Só duas coisas ficam salvas no navegador: o **modo de tela** e o **cronômetro de foco** (para não perder o bloco se a página recarregar).
+Rode `pnpm dev` e abra o endereço. As telas do protótipo usam dados de exemplo, que voltam ao estado inicial quando você recarrega a página.
+
+O que **fica salvo neste navegador** (e some se você limpar os dados do navegador):
+
+| O quê | Onde |
+|---|---|
+| Modo de tela, paleta, tema, tamanho do texto, densidade e fonte | `localStorage`, chave `planner:tela` |
+| Cronômetro de foco | `localStorage`, chave `planner:foco` |
+| Tudo o que você cria (tarefas, lembretes, metas, hábitos, eventos, projetos, notas, disciplinas, avaliações, sessões de estudo, comentários) | `localStorage`, chave `planner:dados` |
+| Arquivos enviados para a Biblioteca | IndexedDB, banco `planner-arquivos` |
+
+Para levar esses dados para outro navegador: **Configurações → Exportar backup completo**.
 
 | Tela | Endereço | O que testar |
 |---|---|---|
 | Hoje | `/hoje` | A data é a de hoje. O botão "Entendi" esconde o aviso de mudança. |
-| Calendário | `/calendario` | Trocar entre Semana e Mês. Eventos curtos mostram só o título; o horário aparece ao passar o ponteiro. |
-| Projetos | `/projetos` | Arrastar um cartão para outra coluna com o mouse. Com o teclado: Tab até o cartão, Espaço para pegar, setas para mover, Espaço para soltar. |
-| Hábitos e objetivos | `/habitos` | Clicar no botão "N/7" de um hábito marca hoje, e o total do topo muda. |
+| Calendário | `/calendario` | Trocar entre Semana, Mês, Agenda e Ano. "Novo evento" cria um evento, que aparece nas visões e pode ser apagado no cartão "Eventos criados por você". No Ano, clicar em um mês abre aquele mês. |
+| Projetos | `/projetos` | Arrastar um cartão para outra coluna com o mouse. Com o teclado: Tab até o cartão, Espaço para pegar, setas para mover, Espaço para soltar. Abaixo do quadro, em "Outros projetos": "Novo projeto" e "Somar 5%". |
+| Hábitos e objetivos | `/habitos` | Clicar no botão "N/7" de um hábito marca hoje, e o total do topo muda. "Novo hábito" e "Nova meta" criam registros; a meta tem um controle de progresso de 0 a 100. |
 | Demandas fixas | `/demandas-fixas` | Ligar e desligar os canais (No app, E-mail, WhatsApp). O formulário já vem preenchido com um exemplo: "Salvar demanda fixa" coloca a demanda no fim da lista. Apague o campo "O que é" e salve: aparece a mensagem de erro. |
-| Acadêmico | `/academico` | Escolher outra disciplina muda o tutor, os simulados e as bolinhas. |
-| Biblioteca | `/biblioteca` | Os filtros e a busca mudam a grade. "Abrir no leitor" abre o documento. |
-| Leitor e caderno | `/biblioteca/[id]` | Desenhar com a Caneta e o Marca-texto, apagar com a Borracha, criar nota com Texto, trocar para "Caderno em branco". |
-| Estudo e notas | `/estudo` | Escrever no editor, usar negrito, itálico, títulos, lista de tarefas e marca-texto. |
+| Acadêmico | `/academico` | Escolher outra disciplina muda o tutor, os simulados e as bolinhas. No fim da tela, "Disciplinas e notas": cadastre uma disciplina e uma avaliação com peso e nota, e veja a média ponderada. |
+| Sessões de estudo | `/academico/sessoes` | "Nova sessão", marcar como feita, apagar. O resumo mostra quantas foram feitas e o total de minutos. |
+| Biblioteca | `/biblioteca` | Os filtros e a busca mudam a grade. "Abrir no leitor" abre o documento. Em "Seus arquivos": "Selecionar arquivos" guarda um arquivo de verdade neste navegador; há também "Adicionar link", "Nova pasta", etiquetas e "Apagar". |
+| Arquivo da biblioteca | `/biblioteca/arquivo` | Abre um PDF que você enviou (botão "Abrir" na Biblioteca). Troque de página, escreva um comentário e use "Exportar comentários". Ao voltar, a tela abre na página em que você parou. |
+| Leitor e caderno | `/biblioteca/[id]` | Desenhar com a Caneta e o Marca-texto, apagar com a Borracha, criar nota com Texto, trocar para "Caderno em branco". "Exportar anotações" baixa as notas de texto em Markdown. |
+| Estudo e notas | `/estudo` | Escrever no editor, usar negrito, itálico, títulos, lista de tarefas e marca-texto. Em "Cadernos": "Nova nota", "Editar", "Exportar" (.md) e "Apagar". |
 | Modo estudo | `/modo-estudo` | O microfone alterna o estado. O quiz mostra certo e errado. |
-| Foco | `/foco` | Escolher 15, 25 ou 45 min, Começar, Pausar e Recomeçar. O título da aba mostra o tempo. |
-| Histórico | `/historico` | Os filtros mudam a linha do tempo. |
-| Modos de tela | `/modos` | Escolher um modo ou uma paleta muda o app inteiro na hora. Recarregue a página: a escolha continua. |
+| Foco | `/foco` | Escolher 15, 25 ou 45 min, Começar, Pausar e Recomeçar. O título da aba mostra o tempo. Em "Leitura em voz alta": cole um texto e clique em "Ler" (o som só começa por clique). |
+| Histórico | `/historico` | Os filtros mudam a linha do tempo. Tarefas concluídas, sessões de estudo, eventos e notas que você criou também aparecem. |
+| Modos de tela | `/modos` | Escolher um modo ou uma paleta muda o app inteiro na hora. Recarregue a página: a escolha continua. Em "Paletas do grupo": Verde-floresta, Sálvia, Azul sereno, Terracota suave e Personalizada, com tema Claro, Escuro ou Automático. |
 | Importar e conectar | `/importar` | Os botões mostram "Disponível na Fase 6". |
 | Entrar | `/entrar` | O botão "Entrar" leva para `/hoje` (ainda sem login de verdade). |
+| Visão geral | `/visao-geral` | Quatro números (tarefas em aberto, concluídas, projetos, metas), prioridades, gráfico de progresso, próximos compromissos, lembretes e o estado da rede. |
+| Tarefas | `/tarefas` | "Nova tarefa", filtro Todas, Pendentes e Concluídas, marcar como feita, apagar. |
+| Caixa de entrada | `/tarefas/caixa-de-entrada` | "Capturar" guarda uma ideia sem precisar classificar. |
+| Notificações | `/notificacoes` | "Novo lembrete", marcar como feito, apagar. "Permitir notificações do navegador" liga o aviso de lembrete vencido (só com o app aberto, sem som). |
+| Automações | `/notificacoes/automacoes` | Criar uma regra, ligar e desligar, e "Executar regras agora": se houver tarefa com prazo hoje, cria um lembrete. |
+| Buscar | `/buscar` | Digite no campo "Buscar em tudo" do menu e aperte Enter. Procura nas telas e em tudo o que você criou. |
+| Central de IA | `/central-de-ia` | Sem configuração, "Enviar para a IA" mostra um aviso. Com um endereço e um modelo configurados em Conta e sincronização, envia a pergunta. |
+| Assistente local | `/central-de-ia/assistente` | Pergunte "quais tarefas estão pendentes?". A resposta vem dos seus dados, sem IA. |
+| Configurações | `/configuracoes` | Tamanho do texto, densidade e fonte mudam na hora. "Exportar backup completo" baixa um arquivo; "Importar backup" traz de volta; "Apagar dados locais" volta para os dados de exemplo. |
+| Conta e sincronização | `/configuracoes/conta` | Estado da rede, preferência de sincronização e o endereço e modelo da IA. |
 | Vitrine (interna) | `/dev/componentes` | Todos os componentes base, em cada modo e paleta. |
 
-**Menu lateral:** abre quando o cursor passa em cima (ou quando o foco do teclado entra nele) e recolhe quando o cursor sai. A seta no topo fixa o menu aberto. `Esc` recolhe. `Ctrl+K` (ou `Cmd+K`) abre e foca a busca. No celular (menos de 768px de largura) o menu vira uma barra embaixo, com o botão "Mais".
+**Menu lateral:** tem 18 itens; em telas baixas a lista rola (sem mostrar barra) e a borda esmaece para indicar que há mais. Abre quando o cursor passa em cima (ou quando o foco do teclado entra nele) e recolhe quando o cursor sai. A seta no topo fixa o menu aberto. `Esc` recolhe. `Ctrl+K` (ou `Cmd+K`) abre e foca a busca. No celular (menos de 768px de largura) o menu vira uma barra embaixo, com o botão "Mais".
+
+## O que veio do app do grupo
+
+O repositório do grupo ([`Ordep-42/PERSONAL-LIFE-PLANNER`](https://github.com/Ordep-42/PERSONAL-LIFE-PLANNER), commit `ae5100f`) tem um app chamado **V3**, feito em Vite + React, com tudo num arquivo só (`src/App.tsx`). Em 21/12/2026 as funções dele que não existiam aqui foram **reescritas dentro deste projeto**, na pilha definida no `CLAUDE.md` (Next.js, TypeScript estrito, Zod, Radix). O código da V3 não foi copiado.
+
+**Trazido**
+
+| Do app do grupo | Onde ficou aqui |
+|---|---|
+| Visão geral (painel com indicadores) | `/visao-geral` |
+| Tarefas e Caixa de entrada | `/tarefas` e `/tarefas/caixa-de-entrada` |
+| Calendário com Mês, Semana, Agenda e Ano; criar evento | `/calendario` |
+| Projetos com progresso | `/projetos`, seção "Outros projetos" |
+| Notas e cadernos (com exportar em Markdown) | `/estudo`, seção "Cadernos" |
+| Biblioteca com arquivos de verdade, links, pastas e etiquetas | `/biblioteca`, seção "Seus arquivos" |
+| Leitor de PDF com comentários por página e posição de leitura | `/biblioteca/arquivo` |
+| Estudos (sessões de estudo) | `/academico/sessoes` |
+| Ambiente acadêmico (disciplinas, avaliações com peso e nota) | `/academico`, seção "Disciplinas e notas" |
+| Hábitos e Metas criados pela pessoa | `/habitos` |
+| Foco: leitura em voz alta | `/foco` |
+| Linha do tempo | `/historico` |
+| Notificações e Automações | `/notificacoes` e `/notificacoes/automacoes` |
+| Central de IA e Assistente local | `/central-de-ia` e `/central-de-ia/assistente` |
+| Conta e sincronização | `/configuracoes/conta` |
+| Configurações: aparência, backup e restauração, estado do dispositivo | `/configuracoes` |
+| Busca em tudo | campo do menu e `/buscar` |
+| Tema verde-floresta, paletas, tema claro/escuro/automático, cores personalizadas | `/modos`, seção "Paletas do grupo" |
+| Tamanho do texto, densidade e fonte | `/configuracoes`, seção "Aparência" |
+| PWA (manifesto e service worker) | `apps/web/src/app/manifest.ts` e `apps/web/public/sw.js` (só em produção) |
+| Dockerfile de produção e `compose.yaml` | `Dockerfile` e o serviço `web` (perfil `app`) em `infra/docker-compose.yml` |
+| Dev Container | `.devcontainer/` (Node 26 e pnpm) |
+| Os 7 documentos de `docs/` | [`docs/grupo/`](docs/grupo/LEIA.md), copiados sem alteração |
+
+**Não trazido, e por quê**
+
+| Do app do grupo | Motivo |
+|---|---|
+| Sequência de dias dos hábitos (streak) | Regra do produto: sem punição. O app conta o total da semana. |
+| Banner com texto em inglês e frases de efeito | Regra do produto: linguagem literal, em português. |
+| Troca de perfil Larissa / Pedro | O próprio app do grupo avisa que isso não é login. Este projeto tem a tela Entrar e terá login de verdade na Fase 2. |
+| Formulário de e-mail e senha em "Conta" | Não fazia nada. O login fica na tela Entrar. |
+| Seletores "Provedor" e "Modo de autenticação" | Só guardavam uma preferência sem efeito. |
+| `nginx.conf` | O Next.js tem servidor próprio. |
+| Importar backup feito na V3 | O formato é outro. O arquivo é recusado com uma mensagem. |
+| Campo "intenção" e pausas de 5 e 15 min no Foco | O cronômetro daqui tem outros tempos (15, 25 e 45 min) e mexer nele mudaria a tela definida no `DESIGN.md`. |
+| Vite, npm e o código de `src/` | A pilha deste projeto é outra (`CLAUDE.md`, seção 4). |
+
+**Ainda não testado:** o `Dockerfile`, o serviço `web` do Compose e o Dev Container, porque a máquina onde foram escritos não tem Docker. O build `standalone` que o Dockerfile usa foi testado fora do Docker.
 
 ## Documentação
 
@@ -125,3 +197,4 @@ Rode `pnpm dev` e abra o endereço. Os dados são de exemplo e voltam ao estado 
 - [`docs/MVP-MARCO.md`](docs/MVP-MARCO.md): as fases e o que entra até março
 - [`docs/README-do-grupo.md`](docs/README-do-grupo.md): o README original do repositório do grupo
 - [`docs/prototipo/`](docs/prototipo/): referência visual (imagens e código do protótipo)
+- [`docs/grupo/`](docs/grupo/LEIA.md): os documentos do app do grupo (V3), copiados sem alteração

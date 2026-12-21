@@ -181,6 +181,52 @@ Na tela `/modos`, a seção **"Paleta de cores"** fica entre os cartões de modo
 
 A tela `/modos` tem 5 cartões de escolha (radio) com 3 bolinhas de cor cada, uma **prévia ao vivo** da tela Hoje no modo escolhido e a lista "O que muda no modo X".
 
+### 4.2 Paletas do grupo (tema do app do grupo)
+
+> Acrescentado em 21/12/2026 a pedido do Gleydson. Estas paletas vieram do app do grupo (repositório `Ordep-42/PERSONAL-LIFE-PLANNER`, versão V3), onde ficavam em Configurações → Aparência.
+
+O tema original do app do grupo é o **Verde-floresta**. Ele entra como paleta, junto com as outras três de lá e a personalizada. Como as paletas da seção 4.1, estas mudam **só o modo Calmo**.
+
+Cada paleta do grupo tem duas cores: a **principal** (botões, blocos e o que é "agora") e a **suave** (selos e fundos de apoio). O fundo, o cartão e o texto são os mesmos nas cinco.
+
+| Paleta | Principal (claro) | Suave (claro) | Principal (escuro) | Suave (escuro) |
+|---|---|---|---|---|
+| **Verde-floresta** | `#31563C` | `#E9F1E9` | `#9BC5A2` | `#293B2E` |
+| **Sálvia** | `#5B7562` | `#EDF2EC` | `#A9C4B0` | `#2A382E` |
+| **Azul sereno** | `#41677A` | `#E8F0F4` | `#9CC3D6` | `#26363D` |
+| **Terracota suave** | `#8C6450` | `#F3EBE5` | `#DBB5A1` | `#3A2F29` |
+| **Personalizada** | a pessoa escolhe | a pessoa escolhe | calculada | calculada |
+
+| Tema | Fundo | Cartão | Texto | Texto de apoio | Linha |
+|---|---|---|---|---|---|
+| **Claro** | `#F6F8F5` | `#FFFFFF` | `#34463A` | `#5C6B5F` | `#E7ECE5` |
+| **Escuro** | `#141B17` | `#1E2922` | `#E2EAE2` | `#9AA99C` | `#344238` |
+
+Estas paletas têm **tema Claro, Escuro e Automático** (o Automático segue o tema do sistema). O tema vale só para as paletas do grupo.
+
+Diferenças em relação ao app do grupo, por causa do contraste mínimo de 4,5:1:
+- o texto de apoio no claro é `#5C6B5F` (lá era `#89958B`, que dá 3,1:1 sobre branco);
+- Sálvia e Terracota usam a cor principal um pouco mais escura (lá: `#617B68` e `#956B55`);
+- no tema escuro, a cor principal é a versão clara da tabela (lá a cor ficava igual e sumia no fundo escuro).
+
+Na paleta **Personalizada**, a cor do texto sobre a cor principal (branco ou quase preto) é calculada para dar a melhor leitura. Se a cor principal for clara demais para ser lida sobre branco, a tela mostra um aviso, e a escolha continua sendo da pessoa.
+
+Implementação: `data-palette` com os nomes `floresta`, `salvia`, `sereno`, `terracota` e `personalizada`, e `data-scheme` (`claro` ou `escuro`) no `<html>`.
+
+Na tela `/modos`, a seção **"Paletas do grupo"** fica logo abaixo de "Paleta de cores": controle segmentado Claro | Escuro | Automático, 5 cartões (radio, no mesmo grupo das outras paletas) com faixas "Fundo" e "Principal", e dois seletores de cor para a Personalizada.
+
+### 4.3 Aparência: tamanho do texto, densidade e fonte
+
+> Acrescentado em 21/12/2026. Também veio do app do grupo. Fica em `/configuracoes`, seção "Aparência".
+
+| Opção | Valores | O que faz |
+|---|---|---|
+| **Tamanho do texto** | de 90% a 140%, de 10 em 10 | Aumenta ou diminui o conteúdo da tela inteiro. O menu e as janelas não mudam. |
+| **Densidade** | Confortável (padrão), Compacta | Compacta diminui o espaço dentro dos cartões e entre as seções. Os botões continuam com 44px. |
+| **Fonte** | Padrão do modo de tela, Inter, Atkinson Hyperlegible, Arial, Georgia, Fonte do sistema | Vale em todos os modos. "Padrão" mantém a fonte de cada modo (Geist, ou Atkinson em Sobrecarga e Baixo estímulo). |
+
+Tudo é salvo junto com o modo de tela (`localStorage`, chave `planner:tela`).
+
 ---
 
 ## 5. Telas (especificação)
@@ -260,3 +306,37 @@ Texto: "O quadro, as notas, os projetos e a IA de estudo são do próprio Planne
 
 ### 5.15 Entrar · `/entrar`
 Não existe no protótipo. Simples: cartão central branco, título "Personal Life Planner", e-mail, senha, botão preto "Entrar", link "Tenho um convite". Mesmo estilo.
+
+### 5.16 Telas que vieram do app do grupo
+
+> Acrescentado em 21/12/2026 a pedido do Gleydson. Estas telas não têm protótipo `.dc.html`: reproduzem as funções do app do grupo (V3) com os componentes e tokens deste documento. Tudo o que a pessoa cria fica salvo no navegador (`planner:dados`) até a Fase 2.
+
+Regras comuns: um `h1` por tela; criar registro abre uma janela (`Modal`); apagar pede confirmação (`ConfirmDialog`); lista vazia mostra uma frase literal (`EmptyState`); telas irmãs usam abas que são links (`PageTabs`).
+
+| Tela | Endereço | O que tem |
+|---|---|---|
+| Visão geral | `/visao-geral` | 4 indicadores, Prioridades (até 5), rosca de progresso (`role="img"`), Próximos compromissos, Lembretes, estado da rede |
+| Tarefas | `/tarefas` | Filtro Todas / Pendentes / Concluídas, "Nova tarefa", prioridade em chip com texto |
+| Caixa de entrada | `/tarefas/caixa-de-entrada` | "Capturar": título e descrição, sem classificar |
+| Notificações | `/notificacoes` | Lembretes, "Novo lembrete", permissão de notificação do navegador (sem som, só com o app aberto) |
+| Automações | `/notificacoes/automacoes` | Um modelo de regra: tarefa com prazo hoje cria lembrete. Ligar, desligar, executar agora |
+| Sessões de estudo | `/academico/sessoes` | Lista, "Nova sessão", marcar feita, resumo em texto |
+| Arquivo da biblioteca | `/biblioteca/arquivo?id=` | PDF enviado pela pessoa, troca de página, comentários por página, exportar em Markdown |
+| Buscar | `/buscar?q=` | Campo e resultados com o tipo de cada registro; cada resultado leva à tela onde ele mora |
+| Central de IA | `/central-de-ia` | 4 cartões "Ainda não ligado" e a conversa com uma API compatível com chat completions. A chave nunca é salva |
+| Assistente local | `/central-de-ia/assistente` | Respostas montadas a partir dos dados, sem IA (`role="log"`) |
+| Configurações | `/configuracoes` | Aparência (seção 4.3), backup, restauração, apagar dados locais, estado do dispositivo |
+| Conta e sincronização | `/configuracoes/conta` | Texto sobre o login (Fase 2), estado da sincronização, endereço e modelo da IA |
+
+Acréscimos em telas que já existiam:
+- **Calendário (5.2):** visões Agenda e Ano, "Novo evento", troca de mês e de ano, cartão "Eventos criados por você".
+- **Projetos (5.3):** seção "Outros projetos" abaixo do quadro.
+- **Hábitos e objetivos (5.4):** "Novo hábito" e "Nova meta" (progresso de 0 a 100). Sem sequência.
+- **Acadêmico (5.6):** seção "Disciplinas e notas" com média ponderada.
+- **Biblioteca (5.7):** seção "Seus arquivos" (arquivos reais no IndexedDB, links, pastas, etiquetas).
+- **Leitor (5.8):** lembra a última página e tem "Exportar anotações".
+- **Estudo e notas (5.9):** seção "Cadernos".
+- **Foco (5.11):** painel "Leitura em voz alta". O som só começa por clique.
+- **Histórico (5.12):** inclui os registros criados pela pessoa e o filtro "Eventos".
+
+Menu: os itens **Visão geral**, **Tarefas**, **Notificações**, **Central de IA** e **Configurações** entraram no menu lateral (seção 3), que passou de 13 para 18 itens. No celular, o menu "Mais" ganhou o link "Buscar em tudo".
