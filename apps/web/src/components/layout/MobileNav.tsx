@@ -96,6 +96,17 @@ export function MobileNav() {
                 </button>
               </Dialog.Close>
             </div>
+            {/* No celular não há o campo de busca do menu lateral: este link leva à tela Buscar. */}
+            <Link
+              href="/buscar"
+              onClick={() => setMoreOpen(false)}
+              className="border-border text-ink flex min-h-11 items-center gap-3 rounded-2xl border px-3 no-underline"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center">
+                <NavIcon d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" />
+              </span>
+              <span className="flex-1 text-base">Buscar em tudo</span>
+            </Link>
             <ul className="m-0 flex list-none flex-col gap-1 p-0">
               {NAV_ROWS.map((row) => {
                 if (row.kind === "head") {
