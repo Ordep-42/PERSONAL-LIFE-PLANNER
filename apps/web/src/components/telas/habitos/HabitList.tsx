@@ -6,12 +6,22 @@ type HabitListProps = {
   habits: readonly Habit[];
   todayIndex: number;
   onToggleToday: (habitId: string) => void;
+  /** Ids dos hábitos criados pela pessoa (os únicos que podem ser apagados). */
+  deletableIds?: ReadonlySet<string>;
+  onDelete?: (habit: Habit) => void;
 };
 
 const WEEK_LETTERS = ["S", "T", "Q", "Q", "S", "S", "D"];
 
 /** Cartão "Hábitos": cabeçalho com os dias da semana e uma linha por hábito. */
-export function HabitList({ habits, todayIndex, onToggleToday }: HabitListProps) {
+export function HabitList({
+  habits,
+  todayIndex,
+  onToggleToday,
+  deletableIds,
+  onDelete,
+}: HabitListProps) {
+  const hasDelete = habits.some((habit) => deletableIds?.has(habit.id));
   return (
     <Card
       as="section"
@@ -31,6 +41,7 @@ export function HabitList({ habits, todayIndex, onToggleToday }: HabitListProps)
           ))}
         </div>
         <span className="hidden w-14 sm:block" />
+        {hasDelete ? <span className="hidden w-11 sm:block" /> : null}
       </div>
       <ul className="m-0 flex list-none flex-col p-0">
         {habits.map((habit) => (
@@ -39,6 +50,8 @@ export function HabitList({ habits, todayIndex, onToggleToday }: HabitListProps)
             habit={habit}
             todayIndex={todayIndex}
             onToggleToday={() => onToggleToday(habit.id)}
+            onDelete={onDelete && deletableIds?.has(habit.id) ? () => onDelete(habit) : undefined}
+            reserveDelete={hasDelete}
           />
         ))}
       </ul>

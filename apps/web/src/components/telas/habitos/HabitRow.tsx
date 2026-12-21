@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import type { Habit } from "@planner/shared/schemas/habit";
 import { DotRow, type DotState } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -8,10 +9,20 @@ type HabitRowProps = {
   /** Posição de hoje na semana: 0 = segunda ... 6 = domingo. */
   todayIndex: number;
   onToggleToday: () => void;
+  /** Só os hábitos criados pela pessoa podem ser apagados. */
+  onDelete?: () => void;
+  /** `true` quando alguma linha da lista tem o botão de apagar: reserva o espaço para alinhar. */
+  reserveDelete?: boolean;
 };
 
 /** Uma linha de hábito: nome, quando, as 7 bolinhas da semana e o botão "N/7" que marca hoje. */
-export function HabitRow({ habit, todayIndex, onToggleToday }: HabitRowProps) {
+export function HabitRow({
+  habit,
+  todayIndex,
+  onToggleToday,
+  onDelete,
+  reserveDelete = false,
+}: HabitRowProps) {
   const count = countHabitDays(habit.checks);
   const doneToday = habit.checks[todayIndex] === true;
 
@@ -47,6 +58,18 @@ export function HabitRow({ habit, todayIndex, onToggleToday }: HabitRowProps) {
       >
         {count}/7
       </button>
+      {onDelete ? (
+        <button
+          type="button"
+          onClick={onDelete}
+          aria-label={`Apagar o hábito ${habit.name}`}
+          className="text-ink-2 hover:bg-surface-2 grid size-11 shrink-0 place-items-center rounded-full"
+        >
+          <Trash2 size={18} strokeWidth={2} aria-hidden="true" />
+        </button>
+      ) : reserveDelete ? (
+        <span aria-hidden="true" className="hidden size-11 shrink-0 sm:block" />
+      ) : null}
     </li>
   );
 }
