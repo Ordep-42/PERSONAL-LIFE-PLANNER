@@ -74,7 +74,7 @@ pnpm dev         # sobe o app em http://localhost:3000
 | `pnpm lint` | Procura problemas no código (ESLint) |
 | `pnpm typecheck` | Confere os tipos do TypeScript |
 | `pnpm test` | Roda os testes de unidade (Vitest) |
-| `pnpm test:telas` | Roda os testes de tela (Playwright). Usa o Google Chrome instalado na máquina |
+| `pnpm test:telas` | Roda os testes de tela (Playwright): abre as 15 telas em 3 tamanhos (celular 390px, tablet 768px, computador 1440px) e confere título, largura e acessibilidade básica. Usa o Google Chrome instalado na máquina |
 | `pnpm format` | Arruma a formatação (Prettier) |
 | `pnpm infra:up` / `pnpm infra:down` | Liga e desliga os serviços do Docker (Postgres, Redis, Mailpit) |
 | `pnpm db:migrate` / `pnpm db:seed` | Ainda não fazem nada. O banco entra na Fase 2 |
@@ -94,7 +94,7 @@ Quando for usar o Docker (Fase 2 em diante): `cp .env.example .env` e depois `pn
 
 ## Telas (Fase 1) e como testar cada uma
 
-Rode `pnpm dev` e abra o endereço. Os dados são de exemplo e voltam ao estado inicial quando você recarrega a página. Só o **modo de tela** fica salvo no navegador.
+Rode `pnpm dev` e abra o endereço. Os dados são de exemplo e voltam ao estado inicial quando você recarrega a página. Só duas coisas ficam salvas no navegador: o **modo de tela** e o **cronômetro de foco** (para não perder o bloco se a página recarregar).
 
 | Tela | Endereço | O que testar |
 |---|---|---|
@@ -102,7 +102,7 @@ Rode `pnpm dev` e abra o endereço. Os dados são de exemplo e voltam ao estado 
 | Calendário | `/calendario` | Trocar entre Semana e Mês. Eventos curtos mostram só o título; o horário aparece ao passar o ponteiro. |
 | Projetos | `/projetos` | Arrastar um cartão para outra coluna com o mouse. Com o teclado: Tab até o cartão, Espaço para pegar, setas para mover, Espaço para soltar. |
 | Hábitos e objetivos | `/habitos` | Clicar no botão "N/7" de um hábito marca hoje, e o total do topo muda. |
-| Demandas fixas | `/demandas-fixas` | Ligar e desligar os canais (No app, E-mail, WhatsApp). Salvar o formulário vazio mostra os erros; preenchido, a demanda entra na lista. |
+| Demandas fixas | `/demandas-fixas` | Ligar e desligar os canais (No app, E-mail, WhatsApp). O formulário já vem preenchido com um exemplo: "Salvar demanda fixa" coloca a demanda no fim da lista. Apague o campo "O que é" e salve: aparece a mensagem de erro. |
 | Acadêmico | `/academico` | Escolher outra disciplina muda o tutor, os simulados e as bolinhas. |
 | Biblioteca | `/biblioteca` | Os filtros e a busca mudam a grade. "Abrir no leitor" abre o documento. |
 | Leitor e caderno | `/biblioteca/[id]` | Desenhar com a Caneta e o Marca-texto, apagar com a Borracha, criar nota com Texto, trocar para "Caderno em branco". |
