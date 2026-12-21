@@ -115,7 +115,7 @@ Rode `pnpm dev` e abra o endereço. Os dados são de exemplo e voltam ao estado 
 | Entrar | `/entrar` | O botão "Entrar" leva para `/hoje` (ainda sem login de verdade). |
 | Vitrine (interna) | `/dev/componentes` | Todos os componentes base, em cada modo e paleta. |
 
-**Menu lateral:** a seta no topo expande e recolhe. `Esc` recolhe. `Ctrl+K` (ou `Cmd+K`) abre e foca a busca. No celular (menos de 768px de largura) o menu vira uma barra embaixo, com o botão "Mais".
+**Menu lateral:** abre quando o cursor passa em cima (ou quando o foco do teclado entra nele) e recolhe quando o cursor sai. A seta no topo fixa o menu aberto. `Esc` recolhe. `Ctrl+K` (ou `Cmd+K`) abre e foca a busca. No celular (menos de 768px de largura) o menu vira uma barra embaixo, com o botão "Mais".
 
 ## Documentação
 

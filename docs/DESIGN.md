@@ -77,16 +77,26 @@ Referências: código do protótipo em `docs/prototipo/codigo/` e imagens em `do
 
 ## 3. Menu lateral de vidro (`GlassSidebar`)
 
-É o componente mais importante da navegação. Referência: `docs/prototipo/codigo/Sidebar.dc.html`.
+É o componente mais importante da navegação.
 
-**Estrutura:** 3 cartões de vidro empilhados, com 10px de espaço entre eles:
-1. **Marca:** quadrado preto 56×56 com ícone de calendário com check + "Personal Life Planner" + "Organização do grupo". Botão redondo de 36px na borda direita para **recolher/expandir** (seta que gira 180°).
-2. **Navegação:** campo de busca (44px) + seções e itens.
-3. **Usuário:** avatar (iniciais) com bolinha de status + nome + status ("Em foco até 11h30").
+> **Atualizado em 21/12/2026 a pedido do Gleydson.** O menu deixou de seguir as medidas de `docs/prototipo/codigo/Sidebar.dc.html` (3 cartões, 80px, abrir só pelo botão). Motivo: em tela de 1080p ele não cabia na altura e mostrava barra de rolagem, e ficou pesado. A referência visual agora é uma cápsula única de vidro, fina, que abre com o cursor. O protótipo continua valendo para os **itens, ícones e textos**.
 
-**Vidro:** `background: rgba(255,255,255,.42)`, `backdrop-filter: blur(22px) saturate(160%)`, borda `1px solid rgba(255,255,255,.75)`, sombra `0 10px 30px rgba(0,0,0,.12)`, raio 24px (marca e usuário) e 28px (navegação).
+**Estrutura:** uma **cápsula única** de vidro, centralizada na altura da tela, a 12px da borda esquerda. De cima para baixo:
+1. **Marca:** quadrado 34×34 na cor de destaque com ícone de calendário com check + "Personal Life Planner" + "Organização do grupo".
+2. **Busca** (44px): aberta é um campo; fina é um botão com o ícone de lupa.
+3. **Navegação:** seções e itens. Em telas baixas só esta parte rola, **sem barra de rolagem visível**; a borda esmaece para mostrar que há mais itens.
+4. **Usuário:** avatar 34px (iniciais) com bolinha de status + nome + status ("Em foco até 11h30").
 
-**Larguras:** recolhido **80px** (só ícones), expandido **288px**. Quando expande, ele **passa por cima do conteúdo** (posição absoluta, `z-index` alto). O conteúdo **não** se move.
+Um **botão redondo de 28px** com uma seta fica no canto de cima, à direita: ele **fixa** o menu aberto (ou solta).
+
+**Vidro:** `background: rgba(255,255,255,.42)` com um reflexo diagonal por cima, `backdrop-filter: blur(24px) saturate(180%)`, borda `1px solid rgba(255,255,255,.75)`, fio de luz na borda de cima, sombra `0 10px 30px rgba(0,0,0,.12)`, raio 28px. Aberto, o vidro fecha um pouco mais (para o texto continuar legível sobre o conteúdo) e a sombra cresce. As cores vêm das variáveis `--glass-*` de `tokens.css`, que mudam com o modo de tela.
+
+**Larguras:** fino **56px** (só ícones), aberto **264px**. Quando abre, ele **passa por cima do conteúdo** (`z-index` alto). O conteúdo **não** se move.
+
+**Quando abre:**
+- o **cursor entra** no menu (espera 70ms para não piscar) e fecha 180ms depois que o cursor sai;
+- o **foco do teclado** entra no menu (Tab), ou a busca recebe foco;
+- o **botão da seta** fixa o menu aberto. No toque (tablet), é o único jeito de abrir.
 
 **Itens do menu (nesta ordem):**
 
@@ -106,20 +116,20 @@ Referências: código do protótipo em `docs/prototipo/codigo/` e imagens em `do
 | | Modos de tela | `/modos` | |
 | | Importar e conectar | `/importar` | |
 
-**Medidas:** item 44px de altura, título de seção 26px, subitem 38px, 4px entre linhas. Ícone dentro de um quadrado de 32px, raio 10px.
+**Medidas:** item 44px de altura (alvo de toque mínimo), título de seção 22px, subitem 36px, sem espaço entre as linhas. Ícone de 18px dentro de um quadrado de 32px, raio 10px.
 
 **Estados:**
-- **Ativo:** quadrado do ícone preto com ícone branco, texto peso 600, **barra preta de 4×26px** encostada na borda esquerda do cartão, alinhada ao item.
-- **Ponteiro em cima (hover):** uma **pílula de vidro** (`rgba(255,255,255,.62)`, borda branca, sombra leve, raio 16px) **desliza** até o item. Ela é um único elemento que se move com `transform: translateY(...)`, não um fundo por item.
-- **Recolhido + hover:** aparece um **balão** à direita (26px de distância) com o nome do item e, se houver, o badge vermelho.
-- **Recolhido + item com badge:** pontinho vermelho 8px no canto do ícone.
-- **Expandido:** badge pílula limão com número preto, à direita do texto.
-- **Títulos de seção:** expandido mostra o texto em mono; recolhido vira uma linha fina.
+- **Ativo:** quadrado do ícone na cor de destaque com ícone claro, texto peso 600, **barra de 3×20px** encostada na borda esquerda do vidro, alinhada ao item.
+- **Cursor em cima (hover):** uma **pílula de vidro** (mais clara, borda e sombra leve) **desliza** até o item. Ela é um único elemento que se move com `transform: translateY(...)`, não um fundo por item. Fina, é um círculo em volta do ícone; aberta, vira uma pílula larga (raio 13px). O ícone sob o cursor cresce 8%.
+- **Brilho:** uma luz suave (gradiente radial de 150px) **acompanha o cursor** dentro do vidro.
+- **Fino + item com badge:** pontinho vermelho de 7px no canto do ícone.
+- **Aberto:** badge pílula limão com número, à direita do texto.
+- **Títulos de seção:** aberto mostra o texto em mono; fino vira uma linha fina.
 
-**Animação:** largura `420ms`, textos aparecendo `260ms` (opacidade), pílula e barra `320ms`, balão `260ms`, todas com `cubic-bezier(.22,.9,.24,1)`.
-Com `prefers-reduced-motion: reduce` **ou** modo com "Movimento: nenhum", todas as transições ficam `none`.
+**Animação:** largura `360ms`, textos aparecendo `240ms` (opacidade, com um deslize de 6px), pílula `300ms`, barra `320ms`, com `cubic-bezier(.22,.9,.24,1)`.
+Com `prefers-reduced-motion: reduce` **ou** modo com "Movimento: nenhum", todas as transições ficam `none`, o brilho que segue o cursor fica desligado e o ícone não cresce. O menu continua abrindo com o cursor, só que sem animação.
 
-**Teclado:** tudo alcançável por Tab. `Esc` recolhe o menu. `Ctrl+K` (ou `Cmd+K`) abre a busca.
+**Teclado:** tudo alcançável por Tab; o menu abre quando o foco entra nele. `Esc` recolhe o menu. `Ctrl+K` (ou `Cmd+K`) abre a busca.
 
 **Celular (< 768px):** o menu vira uma barra inferior fixa com 5 itens (Hoje, Calendário, Projetos, Estudo e notas, Foco) + botão "Mais" que abre o menu completo por cima.
 
