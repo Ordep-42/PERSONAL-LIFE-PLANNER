@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { GlassSidebar } from "@/components/layout/GlassSidebar";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { SkipLink } from "@/components/layout/SkipLink";
+import { ReminderNotifier } from "@/components/telas/notificacoes/ReminderNotifier";
 
 /**
  * Layout das telas que têm o menu.
@@ -15,11 +16,16 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="min-h-dvh">
       <SkipLink />
+      {/* Avisa dos lembretes vencidos em qualquer tela, enquanto o app está aberto. */}
+      <ReminderNotifier />
       <Suspense fallback={null}>
         <GlassSidebar />
         <MobileNav />
       </Suspense>
-      <div className="pb-24 md:pb-0 md:pl-20">{children}</div>
+      <div className="pb-24 md:pb-0 md:pl-20">
+        {/* content-zoom: aplica o "Tamanho do texto" de Configurações só ao conteúdo, não ao menu. */}
+        <div className="content-zoom">{children}</div>
+      </div>
     </div>
   );
 }
