@@ -1,0 +1,254 @@
+/*
+ * tokens.css · as "variáveis de design" do Personal Life Planner.
+ *
+ * Como funciona:
+ * - O <html> recebe dois atributos: data-mode (modo de tela) e data-palette (paleta de cores).
+ * - Cada bloco abaixo troca o valor das variáveis para aquele modo ou paleta.
+ * - Os componentes nunca usam cor fixa: usam as variáveis (pelo Tailwind: bg-surface, text-ink...).
+ *
+ * Fonte dos valores: docs/DESIGN.md, seções 1, 4 e 4.1.
+ */
+
+/* ---------- Modo Calmo + paleta Padrão (valores base) ---------- */
+:root {
+  /* 60% · fundo e cartões */
+  --bg: #ededed;
+  --surface: #ffffff;
+  --surface-2: #f5f5f5;
+  --chip: #f0f0f0;
+
+  /* textos */
+  --text: #141414;
+  --text-2: #3d3d3d;
+  --muted: #555555;
+
+  /* linhas e bordas */
+  --line: #e6e6e6;
+  --border: #d9d9d9;
+  --card-border: #ffffff;
+
+  /* 30% · blocos escuros, ícone ativo, cabeçalhos escuros */
+  --accent: #141414;
+  --on-accent: #ffffff;
+
+  /* botão da ação principal */
+  --cta: #141414;
+  --on-cta: #ffffff;
+
+  /* 10% · destaque: só para o que é "agora" */
+  --hi: #dcf56e;
+  --on-hi: #141414;
+
+  /* gráficos e barras */
+  --hollow: #b3b3b3;
+  --dot-empty: #e4e4e4;
+  --track: #e4e4e4;
+  --seg: #e2e2e2;
+  --column: #e6e6e6;
+  --danger-dot: #d9463f;
+
+  /* cores por tipo de tarefa (só o modo TDAH usa cores diferentes) */
+  --type-1: #141414;
+  --type-2: #8c8c8c;
+  --type-3: #b3b3b3;
+
+  /* sombras */
+  --sh-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 10px 30px rgba(0, 0, 0, 0.06);
+  --sh-seg: 0 1px 3px rgba(0, 0, 0, 0.1);
+
+  /* vidro (menu lateral e balões) */
+  --glass: rgba(255, 255, 255, 0.42);
+  --glass-strong: rgba(255, 255, 255, 0.62);
+  --glass-tip: rgba(255, 255, 255, 0.82);
+  --glass-border: rgba(255, 255, 255, 0.75);
+  --glass-border-strong: rgba(255, 255, 255, 0.95);
+  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+  --glass-rule: rgba(0, 0, 0, 0.18);
+
+  /* fonte do corpo (muda nos modos Sobrecarga e Baixo estímulo) */
+  --font-body: var(--font-geist-sans);
+
+  /* raios */
+  --r-card: 20px;
+  --r-card-sm: 16px;
+  --r-inner: 12px;
+
+  color-scheme: light;
+}
+
+/*
+ * Valores "derivados": para os modos e paletas que não são o padrão, as cores de apoio
+ * (chip, borda, bolinha vazia...) são calculadas a partir do texto e do cartão.
+ * Assim cada modo só precisa informar as cores da tabela do DESIGN.md.
+ */
+[data-mode="foco"],
+[data-mode="sobrecarga"],
+[data-mode="tdah"],
+[data-mode="baixo"],
+[data-mode="calmo"][data-palette="noturno"],
+[data-mode="calmo"][data-palette="marinho"],
+[data-mode="calmo"][data-palette="grafite"] {
+  --surface-2: color-mix(in srgb, var(--text) 5%, var(--surface));
+  --chip: color-mix(in srgb, var(--text) 8%, var(--surface));
+  --text-2: color-mix(in srgb, var(--text) 84%, var(--surface));
+  --border: color-mix(in srgb, var(--text) 18%, var(--surface));
+  --card-border: var(--line);
+  --hollow: color-mix(in srgb, var(--text) 38%, var(--surface));
+  --dot-empty: color-mix(in srgb, var(--text) 12%, var(--surface));
+  --track: color-mix(in srgb, var(--text) 12%, var(--surface));
+  --seg: color-mix(in srgb, var(--text) 10%, var(--bg));
+  --column: color-mix(in srgb, var(--text) 6%, var(--bg));
+  --type-1: var(--accent);
+  --type-2: color-mix(in srgb, var(--text) 50%, var(--surface));
+  --type-3: color-mix(in srgb, var(--text) 30%, var(--surface));
+  --glass: color-mix(in srgb, var(--surface) 55%, transparent);
+  --glass-strong: color-mix(in srgb, var(--surface) 80%, transparent);
+  --glass-tip: color-mix(in srgb, var(--surface) 90%, transparent);
+  --glass-border: color-mix(in srgb, var(--surface) 85%, transparent);
+  --glass-border-strong: color-mix(in srgb, var(--surface) 95%, var(--text));
+  --glass-rule: color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+/* ---------- Modo Foco (trabalho profundo) ---------- */
+[data-mode="foco"] {
+  --bg: #161e20;
+  --surface: #202b2e;
+  --text: #e8ecea;
+  --muted: #b3bfbc;
+  --line: #33413f;
+  --accent: #dcf56e;
+  --on-accent: #102022;
+  --cta: #dcf56e;
+  --on-cta: #102022;
+  --hi: #dcf56e;
+  --on-hi: #102022;
+  --sh-card: 0 1px 2px rgba(0, 0, 0, 0.2), 0 10px 30px rgba(0, 0, 0, 0.25);
+  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
+/* ---------- Modo Sobrecarga (dias estressados) ---------- */
+[data-mode="sobrecarga"] {
+  --bg: #efeae2;
+  --surface: #f8f5f0;
+  --text: #2e2a26;
+  --muted: #57504a;
+  --line: #ddd5c9;
+  --accent: #6b5e4f;
+  --on-accent: #ffffff;
+  --cta: #6b5e4f;
+  --on-cta: #ffffff;
+  --hi: #6b5e4f;
+  --on-hi: #ffffff;
+  --font-body: var(--font-atkinson);
+}
+
+/* ---------- Modo TDAH (estrutura e estímulo visível) ---------- */
+[data-mode="tdah"] {
+  --bg: #f3f4f8;
+  --surface: #ffffff;
+  --text: #1e2333;
+  --muted: #4a5068;
+  --line: #dde0ea;
+  --accent: #3949ab;
+  --on-accent: #ffffff;
+  --cta: #3949ab;
+  --on-cta: #ffffff;
+  --hi: #3949ab;
+  --on-hi: #ffffff;
+  --type-1: #3949ab;
+  --type-2: #b26a00;
+  --type-3: #2e7d5b;
+}
+
+/* ---------- Modo Baixo estímulo (sensibilidade sensorial alta) ---------- */
+[data-mode="baixo"] {
+  --bg: #ececea;
+  --surface: #f7f7f5;
+  --text: #2b2b2b;
+  --muted: #505050;
+  --line: #d8d8d5;
+  --accent: #4f5558;
+  --on-accent: #ffffff;
+  --cta: #4f5558;
+  --on-cta: #ffffff;
+  --hi: #4f5558;
+  --on-hi: #ffffff;
+  --danger-dot: #4f5558;
+  --font-body: var(--font-atkinson);
+}
+
+/* ---------- Paletas (regra 60-30-10). Só valem dentro do modo Calmo. ---------- */
+[data-mode="calmo"][data-palette="noturno"] {
+  --bg: #141a17;
+  --surface: #1c2420;
+  --text: #f1ebdd;
+  --muted: #b9b2a4;
+  --line: #2c3530;
+  --accent: #e4d9c6;
+  --on-accent: #141a17;
+  --cta: #9bdb4d;
+  --on-cta: #141a17;
+  --hi: #9bdb4d;
+  --on-hi: #141a17;
+  --sh-card: 0 1px 2px rgba(0, 0, 0, 0.2), 0 10px 30px rgba(0, 0, 0, 0.25);
+  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
+[data-mode="calmo"][data-palette="marinho"] {
+  --bg: #f1f2ee;
+  --surface: #ffffff;
+  --text: #14263b;
+  --muted: #4f5b67;
+  --line: #e2e4de;
+  --accent: #173a5e;
+  --on-accent: #ffffff;
+  --cta: #d62839;
+  --on-cta: #ffffff;
+  --hi: #d62839;
+  --on-hi: #ffffff;
+}
+
+[data-mode="calmo"][data-palette="grafite"] {
+  --bg: #e5e4e1;
+  --surface: #f4f3f1;
+  --text: #2b2b30;
+  --muted: #5a5a60;
+  --line: #d6d5d1;
+  --accent: #2b2b30;
+  --on-accent: #ffffff;
+  --cta: #ff4fa3;
+  --on-cta: #2b2b30;
+  --hi: #ff4fa3;
+  --on-hi: #2b2b30;
+}
+
+/* ---------- Movimento ---------- */
+/*
+ * Regra do projeto: toda animação respeita o sistema (prefers-reduced-motion)
+ * e a opção "Movimento" do modo de tela. O <html> recebe data-motion="none"
+ * nos modos em que o movimento é "nenhum".
+ */
+[data-motion="none"] *,
+[data-motion="none"] *::before,
+[data-motion="none"] *::after {
+  transition: none !important;
+  animation: none !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Baixo estímulo: sem selos, contadores e ícones decorativos ---------- */
+[data-mode="baixo"] [data-decor] {
+  display: none !important;
+}

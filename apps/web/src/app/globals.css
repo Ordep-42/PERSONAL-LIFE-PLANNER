@@ -1,0 +1,142 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+
+/*
+ * Liga as variáveis do tokens.css ao Tailwind.
+ * Exemplo: --color-surface vira as classes bg-surface, text-surface, border-surface.
+ * "inline" faz o Tailwind usar a variável diretamente, então trocar o modo de tela
+ * muda a cor na hora, sem recarregar.
+ */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-chip: var(--chip);
+  --color-ink: var(--text);
+  --color-ink-2: var(--text-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-border: var(--border);
+  --color-card-border: var(--card-border);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-cta: var(--cta);
+  --color-on-cta: var(--on-cta);
+  --color-hi: var(--hi);
+  --color-on-hi: var(--on-hi);
+  --color-hollow: var(--hollow);
+  --color-dot-empty: var(--dot-empty);
+  --color-track: var(--track);
+  --color-seg: var(--seg);
+  --color-column: var(--column);
+  --color-danger: var(--danger-dot);
+  --color-type-1: var(--type-1);
+  --color-type-2: var(--type-2);
+  --color-type-3: var(--type-3);
+  --color-glass: var(--glass);
+  --color-glass-strong: var(--glass-strong);
+  --color-glass-tip: var(--glass-tip);
+  --color-glass-border: var(--glass-border);
+
+  --font-sans: var(--font-body), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-hand: var(--font-caveat), cursive;
+
+  --shadow-card: var(--sh-card);
+  --shadow-seg: var(--sh-seg);
+  --shadow-glass: var(--glass-shadow);
+
+  --radius-card: var(--r-card);
+  --radius-card-sm: var(--r-card-sm);
+  --radius-inner: var(--r-inner);
+
+  --ease-planner: cubic-bezier(0.22, 0.9, 0.24, 1);
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Foco sempre visível para quem navega pelo teclado (regra de acessibilidade do projeto). */
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Sobre fundo escuro o contorno precisa ser claro. Use a classe "focus-light". */
+.focus-light:focus-visible,
+.focus-light :focus-visible {
+  outline-color: #ffffff;
+}
+
+button,
+[role="button"],
+a,
+select,
+summary {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+/* Vidro: fundo translúcido com desfoque. Usado no menu lateral e nos balões. */
+@utility glass {
+  background: var(--glass);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+/* Rótulo mono em maiúsculas (DESIGN.md, seção 1, Tipografia). */
+@utility label-mono {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Número grande e fino (estatísticas e cronômetro). */
+@utility big-number {
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Só para leitores de tela. */
+@utility visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Barra de rolagem fina e discreta. Usada no menu lateral quando a janela é baixa. */
+@utility thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--hollow) transparent;
+}
