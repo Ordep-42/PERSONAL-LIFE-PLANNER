@@ -34,6 +34,47 @@ O Personal Life Planner também prevê mecanismos de personalização da interfa
 
 Desenvolver uma plataforma integrada que reúna recursos de organização pessoal, gerenciamento de atividades, produtividade e aprendizagem, incorporando inteligência artificial como ferramenta de apoio aos diferentes processos realizados pelo usuário. O projeto busca oferecer um ambiente flexível e extensível, capaz de acompanhar diferentes necessidades de utilização e concentrar, em uma única aplicação, funcionalidades que normalmente exigiriam o uso de múltiplos serviços independentes.
 
----
+## Requisitos
 
-**Personal Life Planner** — Plataforma integrada de organização pessoal, produtividade e aprendizagem.
+- Node.js 20.9+
+- npm
+
+## Executar
+
+```bash
+npm install
+npm run dev
+```
+
+## Ambiente de desenvolvimento com Docker (Dev Container)
+
+O diretório `.devcontainer/` configura um ambiente isolado com **Node.js 22** (mesma major usada no `Dockerfile` de produção), `git`, `curl`, `openssh-client` e um volume nomeado separado para `node_modules`.
+
+- **No VS Code / editor compatível**: abra a pasta do projeto e execute `Dev Containers: Reopen in Container`.
+- **Na primeira inicialização**: o `postCreateCommand` executa `npm ci` automaticamente no volume do container.
+- **Servidor de desenvolvimento**: rode `npm run dev` (porta `5173`, encaminhada automaticamente).
+- **Preview do build**: rode `npm run preview` (porta `4173`, encaminhada automaticamente).
+- **Observação**: o `compose.yaml` da raiz continua destinado ao build de produção servido via Nginx na porta `8080`.
+
+## Validar
+
+```bash
+npm run build
+npm run preview
+```
+
+## Novidades desta evolução
+
+- Ambiente acadêmico local: disciplinas e avaliações com nota/peso.
+- Central de IA e chamada configurável a endpoint compatível com chat completions.
+- Conta e sincronização: tela de autenticação preparada, estado de conexão e configuração de API.
+- Personalização por perfil: tamanho da fonte, paletas predefinidas e cores personalizadas.
+- Documentação atualizada em `docs/EVOLUCAO_V3.md` e `docs/API_E_BACKEND.md`.
+
+## Importante
+
+O projeto continua funcionando localmente. Autenticação real, sincronização entre dispositivos, banco de dados, RAG, OCR e notificações push exigem serviços de backend que não estão incluídos nesta entrega. A interface não simula essas operações como se tivessem sido concluídas.
+
+## Preservação de dados
+
+A chave principal de armazenamento `plp-v3-state` foi mantida. As novas preferências são mescladas com os padrões durante a leitura, preservando os dados anteriores. Dados acadêmicos e configuração de integração usam chaves próprias (`plp-academic-v1` e `plp-integration-v1`).
