@@ -5,12 +5,14 @@ import { Card } from "@/components/ui";
 import { AskSources } from "./AskSources";
 import { AudioSummaryCard } from "./AudioSummaryCard";
 import { NoteEditor } from "./NoteEditor";
+import { NotebooksSection } from "./NotebooksSection";
 import { SourcesPanel } from "./SourcesPanel";
 import { StaticNote } from "./StaticNote";
 
 /**
  * Tela Estudo e notas (DESIGN.md 5.9; protótipo Estudo.dc.html).
  * Três colunas: fontes, documento e assistente. Em telas estreitas elas se empilham.
+ * Embaixo fica a seção "Cadernos": notas de texto simples criadas pela pessoa.
  */
 export function StudyScreen() {
   return (
@@ -50,6 +52,8 @@ export function StudyScreen() {
           <AskSources />
         </section>
       </div>
+
+      <NotebooksSection />
     </PageShell>
   );
 }
