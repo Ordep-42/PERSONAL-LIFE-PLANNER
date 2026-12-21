@@ -6,11 +6,13 @@ import { Timer } from "@/components/ui";
 import { FOCUS_STATUS_TEXT } from "@/lib/focus-timer";
 import { useFocusTimer } from "@/lib/hooks/useFocusTimer";
 import { FocusPresets } from "./FocusPresets";
+import { ReadAloudPanel } from "./ReadAloudPanel";
 
 /**
  * Tela Foco (DESIGN.md 5.11; protótipo Foco.dc.html).
  * Pensada para o celular (390px). O fundo é sempre preto (#141414): esta tela não muda com o
  * modo de tela, porque foi desenhada para ter pouca luz e uma coisa só.
+ * O painel "Leitura em voz alta" (veio do app do grupo) fica numa coluna separada.
  */
 export function FocusScreen() {
   const { status, secondsLeft, totalSeconds, toggle, reset, setMinutes } = useFocusTimer();
@@ -19,7 +21,7 @@ export function FocusScreen() {
   return (
     <main
       id="conteudo"
-      className="focus-light flex min-h-dvh justify-center bg-[#141414] text-[#EDEDED]"
+      className="focus-light flex min-h-dvh flex-wrap content-start justify-center gap-x-10 bg-[#141414] text-[#EDEDED]"
       style={{ colorScheme: "dark" }}
     >
       <div className="flex min-h-dvh w-full max-w-[390px] flex-col gap-5 px-6 pt-7 pb-6">
@@ -78,6 +80,11 @@ export function FocusScreen() {
           Aviso suave 2 min antes do fim. Se estiver em hiperfoco, você pode emendar mais um bloco
           sem perder o registro.
         </p>
+      </div>
+
+      {/* Coluna ao lado no computador; embaixo do cronômetro no celular. */}
+      <div className="w-full max-w-[390px] px-6 pt-7 pb-6">
+        <ReadAloudPanel />
       </div>
     </main>
   );
