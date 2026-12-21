@@ -1,19 +1,19 @@
 "use client";
 
 import { libraryCollections, libraryDocuments } from "@planner/shared/mocks/library";
-import { useState } from "react";
 import { PageShell } from "@/components/layout/PageShell";
-import { Button, PageHeader } from "@/components/ui";
+import { ButtonLink, PageHeader } from "@/components/ui";
 import { filterDocuments, librarySummary } from "@/lib/library";
 import { useLibraryStore } from "@/lib/store/library";
 import { CollectionsPanel } from "./CollectionsPanel";
 import { DocumentCard } from "./DocumentCard";
 import { LibraryFilters } from "./LibraryFilters";
-import { StatusNotice } from "@/components/ui/StatusNotice";
+import { YourFilesSection } from "./YourFilesSection";
 
 /**
  * Tela Biblioteca (DESIGN.md 5.7): busca, filtros por tipo, coleções e a grade de materiais.
  * A busca e os filtros funcionam juntos sobre os dados de exemplo.
+ * No fim da tela fica "Seus arquivos": os arquivos e links que a pessoa adicionou de verdade.
  */
 export function LibraryScreen() {
   const query = useLibraryStore((s) => s.query);
@@ -22,7 +22,6 @@ export function LibraryScreen() {
   const setQuery = useLibraryStore((s) => s.setQuery);
   const setKind = useLibraryStore((s) => s.setKind);
   const toggleCollection = useLibraryStore((s) => s.toggleCollection);
-  const [notice, setNotice] = useState("");
 
   const visible = filterDocuments(libraryDocuments, { query, kind, collection });
 
@@ -57,13 +56,13 @@ export function LibraryScreen() {
                 className="text-ink placeholder:text-muted min-h-11 w-full min-w-0 border-0 bg-transparent text-[14px] outline-none sm:w-60"
               />
             </label>
-            <Button size="sm" onClick={() => setNotice("O envio de arquivos entra na Fase 4.")}>
-              + Enviar arquivo
-            </Button>
+            {/* Leva para a seção "Seus arquivos", no fim desta tela. */}
+            <ButtonLink size="sm" href="#seus-arquivos">
+              Ir para Seus arquivos
+            </ButtonLink>
           </>
         }
       />
-      <StatusNotice message={notice} />
 
       <LibraryFilters documents={libraryDocuments} value={kind} onChange={setKind} />
 
@@ -95,6 +94,8 @@ export function LibraryScreen() {
           )}
         </section>
       </div>
+
+      <YourFilesSection />
     </PageShell>
   );
 }

@@ -28,7 +28,7 @@ export function DocumentCard({ document }: DocumentCardProps) {
           COVER[document.kind],
         )}
       >
-        <span className="font-mono text-[10px] tracking-[.06em] uppercase opacity-75">
+        <span className="font-mono text-[10px] tracking-[.06em] uppercase">
           {KIND_LABEL[document.kind]}
         </span>
         <span className="text-[17px] leading-[1.2] font-semibold tracking-[-0.01em]">
