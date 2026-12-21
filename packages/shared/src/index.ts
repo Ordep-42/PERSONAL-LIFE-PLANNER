@@ -20,3 +20,4 @@ export * from "./schemas/project";
 export * from "./schemas/quiz";
 export * from "./schemas/routine";
 export * from "./schemas/task";
+export * from "./schemas/workspace";

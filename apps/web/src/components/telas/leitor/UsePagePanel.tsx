@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { StatusNotice } from "@/components/telas/biblioteca/StatusNotice";
+import { StatusNotice } from "@/components/ui/StatusNotice";
 import { Button, ButtonLink, Card, Label } from "@/components/ui";
 
 type UsePagePanelProps = {

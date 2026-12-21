@@ -3,7 +3,7 @@
 import { academicSummary, assessments, courses } from "@planner/shared/mocks/academic";
 import { useState } from "react";
 import { PageShell } from "@/components/layout/PageShell";
-import { StatusNotice } from "@/components/telas/biblioteca/StatusNotice";
+import { StatusNotice } from "@/components/ui/StatusNotice";
 import { Button, PageHeader } from "@/components/ui";
 import { useAcademicStore } from "@/lib/store/academic";
 import { AssessmentsPanel } from "./AssessmentsPanel";

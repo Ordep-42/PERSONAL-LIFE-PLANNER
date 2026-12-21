@@ -2,7 +2,7 @@
 
 import type { Course } from "@planner/shared/schemas/course";
 import { useState, type FormEvent } from "react";
-import { StatusNotice } from "@/components/telas/biblioteca/StatusNotice";
+import { StatusNotice } from "@/components/ui/StatusNotice";
 import { Button, Card, Chip } from "@/components/ui";
 
 const TUTOR_NOTICE = "O tutor com IA entra na Fase 5. Por enquanto, esta conversa é um exemplo.";

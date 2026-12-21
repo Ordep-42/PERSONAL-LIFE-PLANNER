@@ -1,5 +1,6 @@
 /**
  * Itens do menu (DESIGN.md, seção 3). A ordem é fixa: nada muda de lugar.
+ * Visão geral, Tarefas, Notificações, Central de IA e Configurações vieram do app do grupo (V3).
  * Os desenhos dos ícones (campo `icon`) são os mesmos caminhos SVG do protótipo.
  */
 
@@ -33,6 +34,20 @@ export const NAV_ROWS: readonly (NavItem | NavHead)[] = [
   },
   {
     kind: "item",
+    id: "visao-geral",
+    label: "Visão geral",
+    href: "/visao-geral",
+    icon: "M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z",
+  },
+  {
+    kind: "item",
+    id: "tarefas",
+    label: "Tarefas",
+    href: "/tarefas",
+    icon: "M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2",
+  },
+  {
+    kind: "item",
     id: "calendario",
     label: "Calendário",
     href: "/calendario",
@@ -61,6 +76,13 @@ export const NAV_ROWS: readonly (NavItem | NavHead)[] = [
     href: "/demandas-fixas",
     badge: "2",
     icon: "M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3",
+  },
+  {
+    kind: "item",
+    id: "notificacoes",
+    label: "Notificações",
+    href: "/notificacoes",
+    icon: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0",
   },
   { kind: "head", id: "h-estudos", label: "Estudos" },
   {
@@ -99,6 +121,13 @@ export const NAV_ROWS: readonly (NavItem | NavHead)[] = [
     href: "/foco",
     icon: "M12 8v5l3 2M9 2h6M12 22a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
   },
+  {
+    kind: "item",
+    id: "central-de-ia",
+    label: "Central de IA",
+    href: "/central-de-ia",
+    icon: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z",
+  },
   { kind: "head", id: "h-ajustes", label: "Ajustes" },
   {
     kind: "item",
@@ -120,6 +149,13 @@ export const NAV_ROWS: readonly (NavItem | NavHead)[] = [
     label: "Importar e conectar",
     href: "/importar",
     icon: "M12 3v12M7 10l5 5 5-5M4 20h16",
+  },
+  {
+    kind: "item",
+    id: "configuracoes",
+    label: "Configurações",
+    href: "/configuracoes",
+    icon: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M16 4v4M10 10v4M18 16v4",
   },
 ];
 

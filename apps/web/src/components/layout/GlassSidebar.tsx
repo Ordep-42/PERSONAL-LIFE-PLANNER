@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   useEffect,
   useMemo,
@@ -37,6 +37,7 @@ const CLOSE_DELAY_MS = 180;
  */
 export function GlassSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const reduced = useReducedMotion();
   /** Fixado aberto pelo botão da seta. */
   const [pinned, setPinned] = useState(false);
@@ -264,8 +265,15 @@ export function GlassSidebar() {
 
         {/* Busca: com o menu aberto é um campo; fino, é um botão que abre o menu e foca o campo. */}
         <div className="relative mx-[5px] mt-1 h-11 shrink-0">
-          <div
+          <form
             role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const text = query.trim();
+              if (!text) return;
+              router.push(`/buscar?q=${encodeURIComponent(text)}`);
+              setQuery("");
+            }}
             className="absolute inset-x-0 inset-y-[3px] flex items-center overflow-hidden rounded-[13px]"
             style={{
               border: `1px solid ${open ? "var(--glass-border)" : "transparent"}`,
@@ -298,7 +306,7 @@ export function GlassSidebar() {
             >
               Ctrl K
             </kbd>
-          </div>
+          </form>
           {!open ? (
             <button
               type="button"
@@ -315,7 +323,7 @@ export function GlassSidebar() {
             role="status"
             className="text-ink-2 mx-[5px] shrink-0 px-3 pb-1 text-[12px] whitespace-nowrap"
           >
-            A busca em tudo entra na Fase 2.
+            Aperte Enter para buscar.
           </p>
         ) : null}
 

@@ -14,7 +14,7 @@ import {
   nextOccurrence,
 } from "@/lib/routines";
 import { useRoutinesStore } from "@/lib/store/routines";
-import { FIELD_CLASSES, FormField, describedBy } from "./FormField";
+import { FIELD_CLASSES, FormField, describedBy } from "@/components/ui/FormField";
 
 type FieldName = keyof RoutineFormValues;
 type FieldErrors = Partial<Record<FieldName, string>>;

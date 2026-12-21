@@ -9,7 +9,7 @@ import { useLibraryStore } from "@/lib/store/library";
 import { CollectionsPanel } from "./CollectionsPanel";
 import { DocumentCard } from "./DocumentCard";
 import { LibraryFilters } from "./LibraryFilters";
-import { StatusNotice } from "./StatusNotice";
+import { StatusNotice } from "@/components/ui/StatusNotice";
 
 /**
  * Tela Biblioteca (DESIGN.md 5.7): busca, filtros por tipo, coleções e a grade de materiais.
