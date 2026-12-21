@@ -22,7 +22,14 @@ export function HistoryTimeline({ groups }: { groups: readonly ActivityGroup[] }
                 key={item.id}
                 className="border-line flex items-center gap-3 border-t py-3 md:gap-4"
               >
-                <span className="text-muted w-12 shrink-0 font-mono text-[12px]">{item.time}</span>
+                <span className="text-muted w-12 shrink-0 font-mono text-[12px]">
+                  {item.time || (
+                    <>
+                      <span aria-hidden="true">—</span>
+                      <span className="visually-hidden">sem hora</span>
+                    </>
+                  )}
+                </span>
                 <ActivityDot kind={item.kind} />
                 <span className="min-w-0 flex-1 text-[15px] leading-[1.4]">{item.text}</span>
                 <Chip>{item.area}</Chip>

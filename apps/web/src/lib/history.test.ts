@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Activity } from "@planner/shared/schemas/activity";
-import { filterActivities, groupActivitiesByDay } from "./history";
+import {
+  filterActivities,
+  groupActivitiesByDay,
+  mergeHistory,
+  workspaceHistoryItems,
+} from "./history";
 
 const item = (id: string, day: string, kind: Activity["kind"]): Activity => ({
   id,
@@ -42,5 +47,106 @@ describe("histórico", () => {
 
   it("lista vazia não tem grupos", () => {
     expect(groupActivitiesByDay(filterActivities(list, "habito"))).toEqual([]);
+  });
+});
+
+describe("histórico · registros do espaço pessoal", () => {
+  const extra = workspaceHistoryItems({
+    tasks: [
+      {
+        id: "t1",
+        title: "Renovar o livro",
+        description: "",
+        inbox: false,
+        category: "",
+        priority: "media",
+        date: "2026-12-18",
+        done: true,
+        estimateMinutes: null,
+        project: "",
+        tags: [],
+      },
+      {
+        id: "t2",
+        title: "Pendente",
+        description: "",
+        inbox: false,
+        category: "",
+        priority: "media",
+        date: "2026-12-18",
+        done: false,
+        estimateMinutes: null,
+        project: "",
+        tags: [],
+      },
+    ],
+    studySessions: [
+      {
+        id: "s1",
+        title: "Revisar transporte",
+        subject: "Redes",
+        kind: "Revisão",
+        date: "2026-12-19",
+        minutes: 45,
+        done: true,
+      },
+    ],
+    events: [
+      {
+        id: "e1",
+        title: "Orientação",
+        description: "",
+        date: "2026-12-20",
+        start: "09:00",
+        end: "10:00",
+        location: "",
+        kind: "Reunião",
+      },
+    ],
+    notes: [
+      { id: "n1", title: "Fichamento", body: "", notebook: "", tag: "", updatedAt: "2026-12-21" },
+    ],
+  });
+
+  it("só tarefas concluídas entram; sessões, eventos e notas entram todos", () => {
+    expect(extra.map((item) => item.id)).toEqual([
+      "ws-tarefa-t1",
+      "ws-sessao-s1",
+      "ws-evento-e1",
+      "ws-nota-n1",
+    ]);
+    expect(extra[0]?.text).toBe('Concluiu a tarefa "Renovar o livro"');
+    expect(extra[2]).toMatchObject({ kind: "evento", time: "09:00", area: "Reunião" });
+    expect(extra[3]?.area).toBe("Estudo e notas");
+  });
+
+  it("junta com as atividades antigas, do dia mais novo para o mais antigo", () => {
+    const merged = mergeHistory(list, extra);
+    expect(merged.map((item) => item.id)).toEqual([
+      "ws-nota-n1",
+      "1",
+      "2",
+      "ws-evento-e1",
+      "3",
+      "4",
+      "ws-sessao-s1",
+      "ws-tarefa-t1",
+    ]);
+  });
+
+  it("o dia que já tinha título mantém o título; os outros ganham a data por extenso", () => {
+    const groups = groupActivitiesByDay(mergeHistory(list, extra));
+    expect(groups.map((group) => group.dayLabel)).toEqual([
+      "Segunda-feira, 21 de dezembro",
+      "Dia 2026-12-20",
+      "Dia 2026-12-19",
+      "Sexta-feira, 18 de dezembro",
+    ]);
+  });
+
+  it('o filtro "evento" mostra só os eventos criados', () => {
+    expect(filterActivities(mergeHistory(list, extra), "evento").map((a) => a.id)).toEqual([
+      "ws-evento-e1",
+    ]);
   });
 });
