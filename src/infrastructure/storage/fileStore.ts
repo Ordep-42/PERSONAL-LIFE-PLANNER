@@ -68,8 +68,9 @@ export async function saveBlob(id: string, blob: Blob): Promise<void> {
   );
 }
 export async function getBlob(id: string): Promise<Blob | undefined> {
-  const record = await withStore<StoredFile | undefined>("readonly", (store) =>
-    store.get(id),
+  const record = await withStore<StoredFile | undefined>(
+    "readonly",
+    (store) => store.get(id) as IDBRequest<StoredFile | undefined>,
   );
   return record?.blob;
 }
@@ -77,5 +78,8 @@ export async function deleteBlob(id: string): Promise<void> {
   await withStore<undefined>("readwrite", (store) => store.delete(id));
 }
 export async function allBlobs(): Promise<StoredFile[]> {
-  return withStore<StoredFile[]>("readonly", (store) => store.getAll());
+  return withStore<StoredFile[]>(
+    "readonly",
+    (store) => store.getAll() as IDBRequest<StoredFile[]>,
+  );
 }

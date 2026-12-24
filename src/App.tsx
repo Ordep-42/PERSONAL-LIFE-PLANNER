@@ -465,6 +465,14 @@ const nav = [
   { label: "Conta e sincronização", icon: Wifi, group: "SISTEMA" },
   { label: "Configurações", icon: Settings, group: "SISTEMA" },
 ];
+const focusModes = [
+  { label: "Foco", minutes: 25 },
+  { label: "Pausa curta", minutes: 5 },
+  { label: "Pausa longa", minutes: 15 },
+] as const;
+type FocusMode = (typeof focusModes)[number]["label"];
+const focusMinutes = (mode: FocusMode) =>
+  focusModes.find((item) => item.label === mode)?.minutes ?? 25;
 export default function App() {
   const [data, setData] = useState<State>(readState);
   const [user, setUser] = useState<Person>("Larissa");
@@ -507,7 +515,7 @@ export default function App() {
   const [voiceName, setVoiceName] = useState("");
   const [focus, setFocus] = useState(25 * 60);
   const [running, setRunning] = useState(false);
-  const [focusMode, setFocusMode] = useState("Foco");
+  const [focusMode, setFocusMode] = useState<FocusMode>("Foco");
   const [focusIntent, setFocusIntent] = useState("");
   const [chat, setChat] = useState("");
   const [messages, setMessages] = useState<{ role: string; text: string }[]>([
@@ -2597,16 +2605,17 @@ export default function App() {
                   placeholder="Intenção desta sessão"
                 />
                 <div className="focus-tabs">
-                  {["Foco", "Pausa curta", "Pausa longa"].map((m, i) => (
+                  {focusModes.map((mode) => (
                     <button
-                      className={focusMode === m ? "active" : ""}
+                      key={mode.label}
+                      className={focusMode === mode.label ? "active" : ""}
                       onClick={() => {
-                        setFocusMode(m);
+                        setFocusMode(mode.label);
                         setRunning(false);
-                        setFocus([25, 5, 15][i] * 60);
+                        setFocus(mode.minutes * 60);
                       }}
                     >
-                      {m}
+                      {mode.label}
                     </button>
                   ))}
                 </div>
@@ -2619,7 +2628,7 @@ export default function App() {
                       cy="110"
                       r="96"
                       style={{
-                        strokeDasharray: `${(focus / ([25, 5, 15][["Foco", "Pausa curta", "Pausa longa"].indexOf(focusMode)] * 60)) * 603} 603`,
+                        strokeDasharray: `${(focus / (focusMinutes(focusMode) * 60)) * 603} 603`,
                       }}
                     />
                   </svg>
@@ -2641,13 +2650,7 @@ export default function App() {
                     className="secondary"
                     onClick={() => {
                       setRunning(false);
-                      setFocus(
-                        [25, 5, 15][
-                          ["Foco", "Pausa curta", "Pausa longa"].indexOf(
-                            focusMode,
-                          )
-                        ] * 60,
-                      );
+                      setFocus(focusMinutes(focusMode) * 60);
                     }}
                   >
                     Reiniciar
@@ -3981,7 +3984,10 @@ function downloadBlob(blob: Blob, name: string) {
 function blobToData(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
-    r.onload = () => resolve(String(r.result).split(",")[1]);
+    r.onload = () => {
+      const [, data = ""] = String(r.result).split(",");
+      resolve(data);
+    };
     r.onerror = () => reject(r.error);
     r.readAsDataURL(blob);
   });
