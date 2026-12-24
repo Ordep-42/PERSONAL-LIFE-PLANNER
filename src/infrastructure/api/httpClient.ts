@@ -26,8 +26,12 @@ export class HttpClient implements ApiClient {
   ): Promise<T> {
     const token = await this.getToken?.();
     const headers = new Headers({ Accept: "application/json" });
-    if (body !== undefined) headers.set("Content-Type", "application/json");
-    if (token) headers.set("Authorization", `Bearer ${token}`);
+    if (body !== undefined) {
+      headers.set("Content-Type", "application/json");
+    }
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
     let response: Response;
     try {
       response = await fetch(
@@ -43,10 +47,12 @@ export class HttpClient implements ApiClient {
         },
       );
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError")
+      if (error instanceof DOMException && error.name === "AbortError") {
         throw error;
+      }
       throw new Error(
         "Não foi possível conectar à API. Verifique sua conexão e tente novamente.",
+        { cause: error },
       );
     }
     if (!response.ok) {
@@ -68,7 +74,9 @@ export class HttpClient implements ApiClient {
         .catch(() => fallback)) as ApiErrorPayload;
       throw new HttpApiError(response.status, payload);
     }
-    if (response.status === 204) return undefined as T;
+    if (response.status === 204) {
+      return undefined as T;
+    }
     return response.json() as Promise<T>;
   }
   get<T>(path: string, signal?: AbortSignal) {

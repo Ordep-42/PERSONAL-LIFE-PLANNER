@@ -1,23 +1,20 @@
 import {
-  allBlobs,
-  deleteBlob,
-  getBlob,
-  saveBlob,
-} from "./infrastructure/storage/fileStore";
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties } from "react";
-import {
   Activity,
+  AlertTriangle,
   Bell,
+  BookMarked,
   BookOpen,
+  CalendarClock,
   CalendarDays,
   Check,
+  CheckCheck,
   CheckCircle2,
   CheckSquare,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
   FileText,
   Folder,
   FolderOpen,
@@ -26,12 +23,14 @@ import {
   Inbox,
   LayoutDashboard,
   Library,
+  Link2,
   ListChecks,
   Menu,
   NotebookPen,
   Pause,
   Play,
   Plus,
+  Save,
   Search,
   Settings,
   Sparkles,
@@ -45,14 +44,16 @@ import {
   WifiOff,
   X,
   Zap,
-  Eye,
-  CalendarClock,
-  BookMarked,
-  Link2,
-  Save,
-  AlertTriangle,
-  CheckCheck,
 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
+
+import {
+  allBlobs,
+  deleteBlob,
+  getBlob,
+  saveBlob,
+} from "./infrastructure/storage/fileStore";
 
 type Person = "Larissa" | "Pedro";
 type Task = {
@@ -364,7 +365,9 @@ function readState(): State {
     const current = localStorage.getItem(STORE);
     const legacy = localStorage.getItem("plp-v2-state");
     const raw = current || legacy;
-    if (!raw) return initial;
+    if (!raw) {
+      return initial;
+    }
     const v = JSON.parse(raw);
     const migrated: State = {
       ...initial,
@@ -418,17 +421,22 @@ function readState(): State {
       },
       readingPositions: v.readingPositions || {},
     };
-    if (!current && legacy)
+    if (!current && legacy) {
       localStorage.setItem(STORE, JSON.stringify(migrated));
+    }
     return migrated;
   } catch {
     return initial;
   }
 }
 function parseFileSize(value: unknown): number {
-  if (typeof value !== "string") return 0;
+  if (typeof value !== "string") {
+    return 0;
+  }
   const n = Number.parseFloat(value.replace(",", "."));
-  if (!Number.isFinite(n)) return 0;
+  if (!Number.isFinite(n)) {
+    return 0;
+  }
   return value.toUpperCase().includes("MB")
     ? n * 1024 * 1024
     : value.toUpperCase().includes("KB")
@@ -598,7 +606,9 @@ export default function App() {
     void load();
   }, []);
   useEffect(() => {
-    if (!running) return;
+    if (!running) {
+      return;
+    }
     const t = window.setInterval(
       () => setFocus((v) => Math.max(0, v - 1)),
       1000,
@@ -640,7 +650,7 @@ export default function App() {
     }
   }, [user, data.reminders]);
   const mine = <K extends keyof State>(k: K) =>
-    (data[k] as any[]).filter((x) => x.owner === user) as any[];
+    (data[k] as any[]).filter((x) => x.owner === user);
   const tasks = mine("tasks") as Task[],
     projects = mine("projects") as Project[],
     notes = mine("notes") as Note[],
@@ -749,7 +759,7 @@ export default function App() {
         .map((x) => x.trim())
         .filter(Boolean);
     setData((d) => {
-      if (modal === "task" || modal === "inbox")
+      if (modal === "task" || modal === "inbox") {
         return {
           ...d,
           tasks: [
@@ -771,7 +781,8 @@ export default function App() {
             ...d.tasks,
           ],
         };
-      if (modal === "event")
+      }
+      if (modal === "event") {
         return {
           ...d,
           events: [
@@ -791,7 +802,8 @@ export default function App() {
             ...d.events,
           ],
         };
-      if (modal === "project")
+      }
+      if (modal === "project") {
         return {
           ...d,
           projects: [
@@ -808,7 +820,8 @@ export default function App() {
             ...d.projects,
           ],
         };
-      if (modal === "note")
+      }
+      if (modal === "note") {
         return {
           ...d,
           notes: [
@@ -824,7 +837,8 @@ export default function App() {
             ...d.notes,
           ],
         };
-      if (modal === "goal")
+      }
+      if (modal === "goal") {
         return {
           ...d,
           goals: [
@@ -839,7 +853,8 @@ export default function App() {
             ...d.goals,
           ],
         };
-      if (modal === "habit")
+      }
+      if (modal === "habit") {
         return {
           ...d,
           habits: [
@@ -856,7 +871,8 @@ export default function App() {
             ...d.habits,
           ],
         };
-      if (modal === "study")
+      }
+      if (modal === "study") {
         return {
           ...d,
           studies: [
@@ -873,7 +889,8 @@ export default function App() {
             ...d.studies,
           ],
         };
-      if (modal === "reminder")
+      }
+      if (modal === "reminder") {
         return {
           ...d,
           reminders: [
@@ -888,18 +905,23 @@ export default function App() {
             ...d.reminders,
           ],
         };
+      }
       return d;
     });
     setModal("");
     notify("Registro salvo.");
   };
   const remove = (key: keyof State, id: string) => {
-    if (!confirm("Excluir este registro?")) return;
+    if (!confirm("Excluir este registro?")) {
+      return;
+    }
     setData((d) => ({
       ...d,
       [key]: (d[key] as any[]).filter((x) => x.id !== id),
     }));
-    if (key === "docs") void deleteBlob(id);
+    if (key === "docs") {
+      void deleteBlob(id);
+    }
     notify("Registro excluído.");
   };
   const toggleTask = (id: string) =>
@@ -929,7 +951,9 @@ export default function App() {
       ),
     }));
   const addFiles = async (files: FileList | null) => {
-    if (!files?.length) return;
+    if (!files?.length) {
+      return;
+    }
     let count = 0;
     for (const f of Array.from(files)) {
       const id = makeId();
@@ -966,23 +990,33 @@ export default function App() {
       return;
     }
     let blob: Blob | undefined = fileItems[doc.id];
-    if (!blob) blob = await getBlob(doc.id);
+    if (!blob) {
+      blob = await getBlob(doc.id);
+    }
     if (blob) {
       const url = URL.createObjectURL(blob);
       setDocUrl((old) => {
-        if (old) URL.revokeObjectURL(old);
+        if (old) {
+          URL.revokeObjectURL(old);
+        }
         return url;
       });
-    } else notify("O arquivo não está disponível neste navegador.");
+    } else {
+      notify("O arquivo não está disponível neste navegador.");
+    }
   };
   useEffect(
     () => () => {
-      if (docUrl) URL.revokeObjectURL(docUrl);
+      if (docUrl) {
+        URL.revokeObjectURL(docUrl);
+      }
     },
     [docUrl],
   );
   const saveComment = () => {
-    if (!activeDoc || !docComment.trim()) return;
+    if (!activeDoc || !docComment.trim()) {
+      return;
+    }
     setData((d) => ({
       ...d,
       annotations: [
@@ -1011,7 +1045,9 @@ export default function App() {
     u.rate = ttsRate;
     u.lang = "pt-BR";
     const voice = ttsVoices.find((v) => v.name === voiceName);
-    if (voice) u.voice = voice;
+    if (voice) {
+      u.voice = voice;
+    }
     u.onend = () => setSpeaking(false);
     u.onerror = () => setSpeaking(false);
     window.speechSynthesis.speak(u);
@@ -1048,8 +1084,9 @@ export default function App() {
   const importBackup = async (file: File) => {
     try {
       const v = JSON.parse(await file.text());
-      if (v.format !== "personal-life-planner-backup" || !v.state)
+      if (v.format !== "personal-life-planner-backup" || !v.state) {
         throw new Error("Formato inválido");
+      }
       setData({ ...initial, ...v.state });
       for (const f of v.files || []) {
         const blob = dataToBlob(f.data, f.type);
@@ -1064,18 +1101,20 @@ export default function App() {
   };
   const sendLocalAssistant = () => {
     const q = chat.trim();
-    if (!q) return;
+    if (!q) {
+      return;
+    }
     let answer =
       "Posso ajudar com consultas aos seus dados locais. Experimente perguntar pelas tarefas pendentes, compromissos próximos ou progresso dos projetos.";
     const l = q.toLowerCase();
-    if (l.includes("tarefa") || l.includes("prioridade"))
+    if (l.includes("tarefa") || l.includes("prioridade")) {
       answer = `Você tem ${openTasks.length} tarefa(s) pendente(s). ${
         openTasks
           .slice(0, 5)
           .map((t) => `${t.title} (${t.priority}, ${fmtDate(t.date)})`)
           .join("; ") || "Nenhuma pendência cadastrada."
       }`;
-    else if (l.includes("agenda") || l.includes("compromisso"))
+    } else if (l.includes("agenda") || l.includes("compromisso")) {
       answer = `Próximos compromissos: ${
         events
           .filter((e) => e.date >= today())
@@ -1084,12 +1123,13 @@ export default function App() {
           .map((e) => `${e.title}, ${fmtDate(e.date)} às ${e.time}`)
           .join("; ") || "nenhum compromisso futuro cadastrado."
       }`;
-    else if (l.includes("projeto"))
+    } else if (l.includes("projeto")) {
       answer = `Projetos: ${projects.map((p) => `${p.name}: ${p.progress}%`).join("; ") || "nenhum projeto cadastrado."}`;
-    else if (l.includes("estudo"))
+    } else if (l.includes("estudo")) {
       answer = `Você registrou ${studies.length} sessão(ões), totalizando ${studies.reduce((a, s) => a + s.minutes, 0)} minutos. ${studies.filter((s) => !s.done).length} ainda estão planejadas.`;
-    else if (l.includes("hábito") || l.includes("habito"))
+    } else if (l.includes("hábito") || l.includes("habito")) {
       answer = `Hábitos de hoje: ${habits.map((h) => `${h.name}: ${h.checked ? "concluído" : "pendente"}`).join("; ") || "nenhum hábito cadastrado."}`;
+    }
     setMessages((m) => [
       ...m,
       { role: "user", text: q },
@@ -1098,7 +1138,9 @@ export default function App() {
     setChat("");
   };
   const addAutomation = () => {
-    if (!automationName.trim()) return;
+    if (!automationName.trim()) {
+      return;
+    }
     setData((d) => ({
       ...d,
       automations: [
@@ -1158,7 +1200,9 @@ export default function App() {
                   : "Novo registro";
   const allSearch = useMemo(() => {
     const q = query.toLowerCase().trim();
-    if (!q) return [];
+    if (!q) {
+      return [];
+    }
     const rows = [
       ...tasks.map((x) => ({
         type: "Tarefa",
@@ -1228,13 +1272,21 @@ export default function App() {
     ),
   );
   const pageAction = () => {
-    if (page === "Tarefas") openCreate("task");
-    else if (page === "Projetos") openCreate("project");
-    else if (page === "Notas e cadernos") openCreate("note");
-    else if (page === "Metas") openCreate("goal");
-    else if (page === "Hábitos") openCreate("habit");
-    else if (page === "Estudos") openCreate("study");
-    else if (page === "Calendário") openCreate("event");
+    if (page === "Tarefas") {
+      openCreate("task");
+    } else if (page === "Projetos") {
+      openCreate("project");
+    } else if (page === "Notas e cadernos") {
+      openCreate("note");
+    } else if (page === "Metas") {
+      openCreate("goal");
+    } else if (page === "Hábitos") {
+      openCreate("habit");
+    } else if (page === "Estudos") {
+      openCreate("study");
+    } else if (page === "Calendário") {
+      openCreate("event");
+    }
   };
 
   const pref = data.preferences[user] || initial.preferences[user];
@@ -1299,7 +1351,9 @@ export default function App() {
       [collection]: a[collection].filter((x: any) => x.id !== id),
     }));
   const sendConfiguredAI = async () => {
-    if (!aiPrompt.trim()) return;
+    if (!aiPrompt.trim()) {
+      return;
+    }
     if (!integration.apiBaseUrl || !integration.model) {
       setAiReply(
         "A interface está pronta, mas falta configurar URL da API e modelo em Conta e sincronização. Nenhuma resposta foi simulada.",
@@ -1336,7 +1390,9 @@ export default function App() {
           }),
         },
       );
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
       const result = await response.json();
       setAiReply(
         result.choices?.[0]?.message?.content ||
@@ -1960,11 +2016,12 @@ export default function App() {
                     className="secondary"
                     onClick={() => {
                       const name = prompt("Nome da pasta");
-                      if (name?.trim())
+                      if (name?.trim()) {
                         setData((d) => ({
                           ...d,
                           folders: [...d.folders, name.trim()],
                         }));
+                      }
                     }}
                   >
                     <Folder size={15} /> Nova pasta
@@ -2013,7 +2070,7 @@ export default function App() {
                         title="Adicionar etiqueta"
                         onClick={() => {
                           const tag = prompt("Etiqueta para este arquivo");
-                          if (tag?.trim())
+                          if (tag?.trim()) {
                             setData((x) => ({
                               ...x,
                               docs: x.docs.map((f) =>
@@ -2022,6 +2079,7 @@ export default function App() {
                                   : f,
                               ),
                             }));
+                          }
                         }}
                       >
                         <Plus size={15} />
@@ -2031,7 +2089,7 @@ export default function App() {
                         title="Mover para pasta"
                         onClick={() => {
                           const folder = prompt("Pasta de destino", d.folder);
-                          if (folder?.trim())
+                          if (folder?.trim()) {
                             setData((x) => ({
                               ...x,
                               folders: x.folders.includes(folder.trim())
@@ -2043,6 +2101,7 @@ export default function App() {
                                   : f,
                               ),
                             }));
+                          }
                         }}
                       >
                         <Folder size={15} />
@@ -2080,7 +2139,9 @@ export default function App() {
                   value={activeDoc?.id || ""}
                   onChange={(e) => {
                     const d = docs.find((x) => x.id === e.target.value);
-                    if (d) void openDocument(d);
+                    if (d) {
+                      void openDocument(d);
+                    }
                   }}
                 >
                   <option value="">Selecione um arquivo da biblioteca</option>
@@ -3436,8 +3497,9 @@ export default function App() {
                       type="file"
                       accept="application/json"
                       onChange={(e) => {
-                        if (e.target.files?.[0])
+                        if (e.target.files?.[0]) {
                           void importBackup(e.target.files[0]);
+                        }
                         e.currentTarget.value = "";
                       }}
                     />
@@ -3778,7 +3840,9 @@ export default function App() {
                     }));
                     setModal("");
                     notify("Link adicionado.");
-                  } else createRecord();
+                  } else {
+                    createRecord();
+                  }
                 }}
               >
                 Salvar registro
@@ -3895,9 +3959,15 @@ function Empty({ text }: { text: string }) {
   );
 }
 function formatBytes(n: number) {
-  if (!n) return "Link externo";
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  if (!n) {
+    return "Link externo";
+  }
+  if (n < 1024) {
+    return `${n} B`;
+  }
+  if (n < 1024 * 1024) {
+    return `${(n / 1024).toFixed(1)} KB`;
+  }
   return `${(n / 1024 / 1024).toFixed(2)} MB`;
 }
 function downloadBlob(blob: Blob, name: string) {
@@ -3919,7 +3989,9 @@ function blobToData(blob: Blob): Promise<string> {
 function dataToBlob(data: string, type: string) {
   const raw = atob(data);
   const arr = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+  for (let i = 0; i < raw.length; i++) {
+    arr[i] = raw.charCodeAt(i);
+  }
   return new Blob([arr], { type });
 }
 function ShieldIcon() {
