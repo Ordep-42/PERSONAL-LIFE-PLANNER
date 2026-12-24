@@ -3,5 +3,5 @@ services:
     build: .
     container_name: personal-life-planner-v3
     ports:
-      - "8080:80"
+      - "8080:3000"
     restart: unless-stopped

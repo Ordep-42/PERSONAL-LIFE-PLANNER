@@ -1,7 +1,10 @@
 node_modules
 dist
+.next
 .git
 *.log
+*.tsbuildinfo
+.env*
 .vscode
 .devcontainer
 .DS_Store
