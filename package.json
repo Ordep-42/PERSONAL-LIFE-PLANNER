@@ -2,22 +2,33 @@
   "name": "personal-life-planner",
   "version": "3.0.0",
   "private": true,
-  "type": "module",
   "scripts": {
-    "dev": "bun --hot ./index.html --host 0.0.0.0",
-    "build": "bun ./scripts/build.ts",
-    "preview": "bun ./scripts/preview.ts"
+    "dev": "bun --bun next dev",
+    "build": "bun --bun next build",
+    "start": "bun --bun next start"
   },
   "dependencies": {
-    "lucide-react": "^0.468.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "lucide-react": "^1.96.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/bun": "^1.5.0",
-    "@types/react": "^18.3.33",
-    "@types/react-dom": "^18.3.7",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "babel-plugin-react-compiler": "1.0.0",
+    "tailwindcss": "4.3.3",
     "typescript": "7.1.2"
   },
-  "packageManager": "bun@1.5.0"
+  "packageManager": "bun@1.5.0",
+  "ignoreScripts": [
+    "sharp",
+    "unrs-resolver"
+  ],
+  "trustedDependencies": [
+    "sharp",
+    "unrs-resolver"
+  ]
 }
