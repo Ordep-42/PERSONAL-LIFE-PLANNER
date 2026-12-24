@@ -45,6 +45,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 
@@ -168,6 +169,58 @@ type Automation = {
   enabled: boolean;
   owner: Person;
 };
+type Preference = {
+  theme: string;
+  density: string;
+  font: string;
+  weekStart: string;
+  fontSize?: number;
+  palette?: string;
+  customPrimary?: string;
+  customAccent?: string;
+};
+type Course = {
+  id: string;
+  name: string;
+  code: string;
+  teacher: string;
+  period: string;
+  owner: Person;
+};
+type Assessment = {
+  id: string;
+  title: string;
+  courseId: string;
+  date: string;
+  kind: string;
+  weight: number;
+  grade: number | null;
+  owner: Person;
+};
+type AcademicState = {
+  courses: Course[];
+  assessments: Assessment[];
+};
+type IntegrationSettings = {
+  apiBaseUrl: string;
+  aiProvider: string;
+  model: string;
+  authMode: string;
+  syncEnabled: boolean;
+};
+type BackupFile = {
+  id: string;
+  data: string;
+  type: string;
+};
+type BackupPayload = {
+  format?: string;
+  state?: Partial<State>;
+  files?: BackupFile[];
+};
+type ChatCompletionResponse = {
+  choices?: Array<{ message?: { content?: string } }>;
+};
 type State = {
   tasks: Task[];
   projects: Project[];
@@ -181,19 +234,7 @@ type State = {
   annotations: Annotation[];
   automations: Automation[];
   folders: string[];
-  preferences: Record<
-    Person,
-    {
-      theme: string;
-      density: string;
-      font: string;
-      weekStart: string;
-      fontSize?: number;
-      palette?: string;
-      customPrimary?: string;
-      customAccent?: string;
-    }
-  >;
+  preferences: Record<Person, Preference>;
   readingPositions: Record<string, number>;
 };
 const today = () => {
@@ -360,6 +401,79 @@ const initial: State = {
   },
 };
 const STORE = "plp-v3-state";
+type LegacyPreferences = Partial<Record<Person, Partial<Preference>>>;
+type LegacyState = Partial<{
+  tasks: Task[];
+  projects: Project[];
+  notes: Note[];
+  habits: Habit[];
+  events: Event[];
+  docs: Doc[];
+  reminders: Reminder[];
+  annotations: Annotation[];
+  automations: Automation[];
+  folders: string[];
+  preferences: LegacyPreferences;
+  readingPositions: Record<string, number>;
+}>;
+const defaultAcademic: AcademicState = { courses: [], assessments: [] };
+const defaultIntegration: IntegrationSettings = {
+  apiBaseUrl: "",
+  aiProvider: "openai-compatible",
+  model: "",
+  authMode: "backend",
+  syncEnabled: false,
+};
+function readAcademic(): AcademicState {
+  try {
+    const raw = localStorage.getItem("plp-academic-v1");
+    if (!raw) {
+      return defaultAcademic;
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) {
+      return defaultAcademic;
+    }
+    const data = parsed as Record<string, unknown>;
+    const courses: unknown = data["courses"];
+    const assessments: unknown = data["assessments"];
+    return {
+      courses: Array.isArray(courses) ? (courses as Course[]) : [],
+      assessments: Array.isArray(assessments)
+        ? (assessments as Assessment[])
+        : [],
+    };
+  } catch {
+    return defaultAcademic;
+  }
+}
+function readIntegration(): IntegrationSettings {
+  try {
+    const raw = localStorage.getItem("plp-integration-v1");
+    if (!raw) {
+      return defaultIntegration;
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) {
+      return defaultIntegration;
+    }
+    const data = parsed as Record<string, unknown>;
+    return {
+      apiBaseUrl:
+        typeof data["apiBaseUrl"] === "string" ? data["apiBaseUrl"] : "",
+      aiProvider:
+        typeof data["aiProvider"] === "string"
+          ? data["aiProvider"]
+          : "openai-compatible",
+      model: typeof data["model"] === "string" ? data["model"] : "",
+      authMode:
+        typeof data["authMode"] === "string" ? data["authMode"] : "backend",
+      syncEnabled: data["syncEnabled"] === true,
+    };
+  } catch {
+    return defaultIntegration;
+  }
+}
 function readState(): State {
   try {
     const current = localStorage.getItem(STORE);
@@ -368,27 +482,28 @@ function readState(): State {
     if (!raw) {
       return initial;
     }
-    const v = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(raw);
+    const v = parsed as LegacyState;
     const migrated: State = {
       ...initial,
       ...v,
-      tasks: (v.tasks || initial.tasks).map((t: any) => ({
+      tasks: (v.tasks || initial.tasks).map((t) => ({
         ...t,
         tags: t.tags || [],
         status: t.status || (t.done ? "Concluída" : "Não iniciada"),
         estimate: t.estimate || 0,
         actual: t.actual || 0,
       })),
-      notes: (v.notes || initial.notes).map((n: any) => ({
+      notes: (v.notes || initial.notes).map((n) => ({
         ...n,
         notebook: n.notebook || "Pessoal",
       })),
-      habits: (v.habits || initial.habits).map((h: any) => ({
+      habits: (v.habits || initial.habits).map((h) => ({
         ...h,
         target: h.target || 1,
         unit: h.unit || "vez",
       })),
-      events: (v.events || initial.events).map((e: any) => ({
+      events: (v.events || initial.events).map((e) => ({
         ...e,
         endTime: e.endTime || e.time || "10:00",
         description: e.description || "",
@@ -396,7 +511,7 @@ function readState(): State {
         location: e.location || "",
         tags: e.tags || [],
       })),
-      docs: (v.docs || initial.docs).map((f: any) => ({
+      docs: (v.docs || initial.docs).map((f) => ({
         ...f,
         size: typeof f.size === "number" ? f.size : parseFileSize(f.size),
         tags: f.tags || [],
@@ -534,38 +649,15 @@ export default function App() {
   const [_selectedDoc, setSelectedDoc] = useState("");
   const [automationName, setAutomationName] = useState("");
   const [online, setOnline] = useState(navigator.onLine);
-  const [academic, setAcademic] = useState(() => {
-    try {
-      return JSON.parse(
-        localStorage.getItem("plp-academic-v1") ||
-          '{"courses":[],"assessments":[]}',
-      );
-    } catch {
-      return { courses: [], assessments: [] };
-    }
-  });
+  const [academic, setAcademic] = useState<AcademicState>(readAcademic);
   const [academicTitle, setAcademicTitle] = useState("");
   const [academicCourse, setAcademicCourse] = useState("");
   const [academicDate, setAcademicDate] = useState(today());
   const [academicKind, setAcademicKind] = useState("Prova");
   const [academicWeight, setAcademicWeight] = useState("1");
   const [academicGrade, setAcademicGrade] = useState("");
-  const [integration, setIntegration] = useState(() => {
-    try {
-      return JSON.parse(
-        localStorage.getItem("plp-integration-v1") ||
-          '{"apiBaseUrl":"","aiProvider":"openai-compatible","model":"","authMode":"backend","syncEnabled":false}',
-      );
-    } catch {
-      return {
-        apiBaseUrl: "",
-        aiProvider: "openai-compatible",
-        model: "",
-        authMode: "backend",
-        syncEnabled: false,
-      };
-    }
-  });
+  const [integration, setIntegration] =
+    useState<IntegrationSettings>(readIntegration);
   const [apiKey, setApiKey] = useState("");
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -674,19 +766,19 @@ export default function App() {
       }
     }
   }, [user, data.reminders]);
-  const mine = <K extends keyof State>(k: K) =>
-    (data[k] as any[]).filter((x) => x.owner === user);
-  const tasks = mine("tasks") as Task[],
-    projects = mine("projects") as Project[],
-    notes = mine("notes") as Note[],
-    goals = mine("goals") as Goal[],
-    habits = mine("habits") as Habit[],
-    studies = mine("studies") as Study[],
-    events = mine("events") as Event[],
-    docs = mine("docs") as Doc[],
-    reminders = mine("reminders") as Reminder[],
-    annotations = mine("annotations") as Annotation[],
-    automations = mine("automations") as Automation[];
+  const mine = <T extends { owner: Person }>(items: T[]) =>
+    items.filter((x) => x.owner === user);
+  const tasks = mine(data.tasks),
+    projects = mine(data.projects),
+    notes = mine(data.notes),
+    goals = mine(data.goals),
+    habits = mine(data.habits),
+    studies = mine(data.studies),
+    events = mine(data.events),
+    docs = mine(data.docs),
+    reminders = mine(data.reminders),
+    annotations = mine(data.annotations),
+    automations = mine(data.automations);
   const openTasks = tasks.filter((t) => !t.done),
     doneTasks = tasks.filter((t) => t.done),
     percent = tasks.length
@@ -942,7 +1034,9 @@ export default function App() {
     }
     setData((d) => ({
       ...d,
-      [key]: (d[key] as any[]).filter((x) => x.id !== id),
+      [key]: (d[key] as unknown as Array<{ id: string }>).filter(
+        (x) => x.id !== id,
+      ),
     }));
     if (key === "docs") {
       void deleteBlob(id);
@@ -1108,7 +1202,8 @@ export default function App() {
   };
   const importBackup = async (file: File) => {
     try {
-      const v = JSON.parse(await file.text());
+      const parsed: unknown = JSON.parse(await file.text());
+      const v = parsed as BackupPayload;
       if (v.format !== "personal-life-planner-backup" || !v.state) {
         throw new Error("Formato inválido");
       }
@@ -1332,7 +1427,7 @@ export default function App() {
       notify("Informe o nome da disciplina.");
       return;
     }
-    setAcademic((a: any) => ({
+    setAcademic((a) => ({
       ...a,
       courses: [
         ...a.courses,
@@ -1354,7 +1449,7 @@ export default function App() {
       notify("Informe o título e a disciplina.");
       return;
     }
-    setAcademic((a: any) => ({
+    setAcademic((a) => ({
       ...a,
       assessments: [
         ...a.assessments,
@@ -1375,13 +1470,17 @@ export default function App() {
     notify("Avaliação cadastrada.");
   };
   const courseName = (id: string) =>
-    academic.courses.find((c: any) => c.id === id)?.name ||
-    "Disciplina removida";
+    academic.courses.find((c) => c.id === id)?.name || "Disciplina removida";
   const removeAcademic = (collection: "courses" | "assessments", id: string) =>
-    setAcademic((a: any) => ({
-      ...a,
-      [collection]: a[collection].filter((x: any) => x.id !== id),
-    }));
+    setAcademic((a) => {
+      if (collection === "courses") {
+        return { ...a, courses: a.courses.filter((x) => x.id !== id) };
+      }
+      return {
+        ...a,
+        assessments: a.assessments.filter((x) => x.id !== id),
+      };
+    });
   const sendConfiguredAI = async () => {
     if (!aiPrompt.trim()) {
       return;
@@ -1425,14 +1524,16 @@ export default function App() {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
-      const result = await response.json();
+      const payload: unknown = await response.json();
+      const result = payload as ChatCompletionResponse;
       setAiReply(
         result.choices?.[0]?.message?.content ||
           "A API respondeu sem conteúdo reconhecível.",
       );
-    } catch (err: any) {
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
       setAiReply(
-        `Não foi possível concluir: ${err.message}. Verifique endpoint, CORS, modelo e disponibilidade.`,
+        `Não foi possível concluir: ${message}. Verifique endpoint, CORS, modelo e disponibilidade.`,
       );
     } finally {
       setAiBusy(false);
@@ -2955,19 +3056,15 @@ export default function App() {
                 <div className="academic-summary">
                   <div>
                     <strong>
-                      {
-                        academic.courses.filter((c: any) => c.owner === user)
-                          .length
-                      }
+                      {academic.courses.filter((c) => c.owner === user).length}
                     </strong>
                     <span>Disciplinas</span>
                   </div>
                   <div>
                     <strong>
                       {
-                        academic.assessments.filter(
-                          (a: any) => a.owner === user,
-                        ).length
+                        academic.assessments.filter((a) => a.owner === user)
+                          .length
                       }
                     </strong>
                     <span>Avaliações</span>
@@ -2976,7 +3073,7 @@ export default function App() {
                     <strong>
                       {
                         academic.assessments.filter(
-                          (a: any) => a.owner === user && a.grade !== null,
+                          (a) => a.owner === user && a.grade !== null,
                         ).length
                       }
                     </strong>
@@ -3000,8 +3097,8 @@ export default function App() {
                   </button>
                 </div>
                 {academic.courses
-                  .filter((c: any) => c.owner === user)
-                  .map((c: any) => (
+                  .filter((c) => c.owner === user)
+                  .map((c) => (
                     <div className="academic-row" key={c.id}>
                       <div>
                         <b>{c.name}</b>
@@ -3019,7 +3116,7 @@ export default function App() {
                       </button>
                     </div>
                   ))}
-                {!academic.courses.some((c: any) => c.owner === user) && (
+                {!academic.courses.some((c) => c.owner === user) && (
                   <Empty text="Nenhuma disciplina cadastrada ainda." />
                 )}
               </section>
@@ -3040,8 +3137,8 @@ export default function App() {
                   >
                     <option value="">Selecione a disciplina</option>
                     {academic.courses
-                      .filter((c: any) => c.owner === user)
-                      .map((c: any) => (
+                      .filter((c) => c.owner === user)
+                      .map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}
                         </option>
@@ -3085,8 +3182,8 @@ export default function App() {
                   </button>
                 </div>
                 {academic.assessments
-                  .filter((a: any) => a.owner === user)
-                  .map((a: any) => (
+                  .filter((a) => a.owner === user)
+                  .map((a) => (
                     <div className="academic-row" key={a.id}>
                       <div>
                         <b>{a.title}</b>
@@ -3108,7 +3205,7 @@ export default function App() {
                       </button>
                     </div>
                   ))}
-                {!academic.assessments.some((a: any) => a.owner === user) && (
+                {!academic.assessments.some((a) => a.owner === user) && (
                   <Empty text="Nenhuma avaliação cadastrada." />
                 )}
               </section>
@@ -3261,7 +3358,7 @@ export default function App() {
                   <select
                     value={integration.authMode}
                     onChange={(e) =>
-                      setIntegration((x: any) => ({
+                      setIntegration((x) => ({
                         ...x,
                         authMode: e.target.value,
                       }))
@@ -3278,7 +3375,7 @@ export default function App() {
                   <input
                     value={integration.apiBaseUrl}
                     onChange={(e) =>
-                      setIntegration((x: any) => ({
+                      setIntegration((x) => ({
                         ...x,
                         apiBaseUrl: e.target.value,
                       }))
@@ -3318,7 +3415,7 @@ export default function App() {
                       type="checkbox"
                       checked={!!integration.syncEnabled}
                       onChange={(e) =>
-                        setIntegration((x: any) => ({
+                        setIntegration((x) => ({
                           ...x,
                           syncEnabled: e.target.checked,
                         }))
@@ -3342,7 +3439,7 @@ export default function App() {
                   <select
                     value={integration.aiProvider}
                     onChange={(e) =>
-                      setIntegration((x: any) => ({
+                      setIntegration((x) => ({
                         ...x,
                         aiProvider: e.target.value,
                       }))
@@ -3359,7 +3456,7 @@ export default function App() {
                   <input
                     value={integration.model}
                     onChange={(e) =>
-                      setIntegration((x: any) => ({
+                      setIntegration((x) => ({
                         ...x,
                         model: e.target.value,
                       }))
@@ -3487,15 +3584,17 @@ export default function App() {
                     onChange={(e) => {
                       const v = e.target.value;
                       updatePref("palette", v);
-                      const colors: any = {
-                        forest: ["#31563c", "#e9f1e9"],
-                        sage: ["#617b68", "#edf2ec"],
-                        ocean: ["#41677a", "#e8f0f4"],
-                        clay: ["#956b55", "#f3ebe5"],
-                      };
-                      if (colors[v]) {
-                        updatePref("customPrimary", colors[v][0]);
-                        updatePref("customAccent", colors[v][1]);
+                      const colors: Record<string, readonly [string, string]> =
+                        {
+                          forest: ["#31563c", "#e9f1e9"],
+                          sage: ["#617b68", "#edf2ec"],
+                          ocean: ["#41677a", "#e8f0f4"],
+                          clay: ["#956b55", "#f3ebe5"],
+                        };
+                      const selected = colors[v];
+                      if (selected) {
+                        updatePref("customPrimary", selected[0]);
+                        updatePref("customAccent", selected[1]);
                       }
                     }}
                   >
@@ -3922,7 +4021,7 @@ function Metric({
   label: string;
   value: number;
   hint: string;
-  icon: any;
+  icon: LucideIcon;
   tone: string;
 }) {
   return (
