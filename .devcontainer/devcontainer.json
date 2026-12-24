@@ -11,23 +11,21 @@
   ],
   "remoteUser": "node",
   "updateRemoteUserUID": true,
-  "forwardPorts": [5173, 4173],
+  "forwardPorts": [3000, 4173],
   "portsAttributes": {
-    "5173": {
-      "label": "Vite Dev Server",
+    "3000": {
+      "label": "Bun Dev Server",
       "onAutoForward": "notify"
     },
     "4173": {
-      "label": "Vite Preview",
+      "label": "Bun Preview",
       "onAutoForward": "notify"
     }
   },
-  "postCreateCommand": "npm ci",
+  "postCreateCommand": "bun install --frozen-lockfile",
   "customizations": {
     "vscode": {
-      "extensions": [
-        "ms-azuretools.vscode-docker"
-      ],
+      "extensions": ["ms-azuretools.vscode-docker"],
       "settings": {
         "typescript.tsdk": "node_modules/typescript/lib",
         "files.eol": "\n",

@@ -77,7 +77,7 @@
 - **Desenvolvimento remoto:** GitHub Codespaces.
 - **Editor:** Visual Studio Code.
 - **Versionamento:** Git e GitHub.
-- **Gerenciador de pacotes:** pnpm.
+- **Gerenciador de pacotes:** Bun.
 - **Ambiente:** Node.js.
 - **Backup:** cópias periódicas do banco de dados e dos arquivos, com armazenamento externo à VM.
 
