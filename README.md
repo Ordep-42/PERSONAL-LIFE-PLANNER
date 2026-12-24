@@ -36,31 +36,33 @@ Desenvolver uma plataforma integrada que reúna recursos de organização pessoa
 
 ## Requisitos
 
-- Node.js 20.9+
-- npm
+- Bun 1.5+
 
 ## Executar
 
 ```bash
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 ## Ambiente de desenvolvimento com Docker (Dev Container)
 
-O diretório `.devcontainer/` configura um ambiente isolado com **Node.js 22** (mesma major usada no `Dockerfile` de produção), `git`, `curl`, `openssh-client` e um volume nomeado separado para `node_modules`.
+O diretório `.devcontainer/` configura um ambiente isolado com **Node.js 22**, **Bun 1.5**, `git`, `curl`, `openssh-client` e um volume nomeado separado para `node_modules`.
 
 - **No VS Code / editor compatível**: abra a pasta do projeto e execute `Dev Containers: Reopen in Container`.
-- **Na primeira inicialização**: o `postCreateCommand` executa `npm ci` automaticamente no volume do container.
-- **Servidor de desenvolvimento**: rode `npm run dev` (porta `5173`, encaminhada automaticamente).
-- **Preview do build**: rode `npm run preview` (porta `4173`, encaminhada automaticamente).
+- **Na primeira inicialização**: o `postCreateCommand` executa `bun install --frozen-lockfile` automaticamente no volume do container.
+- **Servidor de desenvolvimento**: rode `bun run dev` (porta `3000`, encaminhada automaticamente).
+- **Preview do build**: rode `bun run preview` (porta `4173`, encaminhada automaticamente).
 - **Observação**: o `compose.yaml` da raiz continua destinado ao build de produção servido via Nginx na porta `8080`.
 
 ## Validar
 
 ```bash
-npm run build
-npm run preview
+bun fmt --check
+bun lint
+bun check
+bun run build
+bun run preview
 ```
 
 ## Novidades desta evolução

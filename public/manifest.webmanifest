@@ -1,10 +1,10 @@
 {
-    "name": "Personal Life Planner",
-    "short_name": "Life Planner",
-    "description": "Organização pessoal, acadêmica e produtividade.",
-    "start_url": ".",
-    "display": "standalone",
-    "background_color": "#f6f8f5",
-    "theme_color": "#1d3025",
-    "icons": []
+  "name": "Personal Life Planner",
+  "short_name": "Life Planner",
+  "description": "Organização pessoal, acadêmica e produtividade.",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#f6f8f5",
+  "theme_color": "#1d3025",
+  "icons": []
 }
