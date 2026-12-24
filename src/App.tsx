@@ -518,8 +518,11 @@ export default function App() {
   const [focusMode, setFocusMode] = useState<FocusMode>("Foco");
   const [focusIntent, setFocusIntent] = useState("");
   const [chat, setChat] = useState("");
-  const [messages, setMessages] = useState<{ role: string; text: string }[]>([
+  const [messages, setMessages] = useState<
+    { id: string; role: string; text: string }[]
+  >([
     {
+      id: makeId(),
       role: "assistant",
       text: "Sou o assistente local do Planner. Posso resumir os dados cadastrados, listar prioridades e ajudar a estruturar um plano com regras locais. A conexão com um modelo de IA externo ainda não está configurada.",
     },
@@ -590,7 +593,7 @@ export default function App() {
     setTheme(p?.theme || "light");
     setDensity(p?.density || "comfortable");
     setFont(p?.font || "Inter");
-  }, [user]);
+  }, [data.preferences, user]);
   useEffect(() => {
     const on = () => setOnline(navigator.onLine);
     window.addEventListener("online", on);
@@ -626,10 +629,24 @@ export default function App() {
   useEffect(() => {
     if (focus === 0 && running) {
       setRunning(false);
-      notify("Sessão concluída. Faça uma pausa.");
-      addReminder("Sessão de foco concluída", new Date().toISOString());
+      setToast("Sessão concluída. Faça uma pausa.");
+      window.setTimeout(() => setToast(""), 3200);
+      setData((d) => ({
+        ...d,
+        reminders: [
+          {
+            id: makeId(),
+            title: "Sessão de foco concluída",
+            due: new Date().toISOString(),
+            owner: user,
+            done: false,
+            channel: "app",
+          },
+          ...d.reminders,
+        ],
+      }));
     }
-  }, [focus, running]);
+  }, [focus, running, user]);
   useEffect(() => {
     if ("speechSynthesis" in window) {
       const load = () => setTtsVoices(window.speechSynthesis.getVoices());
@@ -1140,8 +1157,8 @@ export default function App() {
     }
     setMessages((m) => [
       ...m,
-      { role: "user", text: q },
-      { role: "assistant", text: answer },
+      { id: makeId(), role: "user", text: q },
+      { id: makeId(), role: "assistant", text: answer },
     ]);
     setChat("");
   };
@@ -1213,42 +1230,49 @@ export default function App() {
     }
     const rows = [
       ...tasks.map((x) => ({
+        id: `task-${x.id}`,
         type: "Tarefa",
         title: x.title,
         detail: x.description,
         go: "Tarefas",
       })),
       ...projects.map((x) => ({
+        id: `project-${x.id}`,
         type: "Projeto",
         title: x.name,
         detail: x.description,
         go: "Projetos",
       })),
       ...notes.map((x) => ({
+        id: `note-${x.id}`,
         type: "Nota",
         title: x.title,
         detail: x.body,
         go: "Notas e cadernos",
       })),
       ...events.map((x) => ({
+        id: `event-${x.id}`,
         type: "Evento",
         title: x.title,
         detail: x.location + " " + x.kind,
         go: "Calendário",
       })),
       ...studies.map((x) => ({
+        id: `study-${x.id}`,
         type: "Estudo",
         title: x.title,
         detail: x.subject,
         go: "Estudos",
       })),
       ...docs.map((x) => ({
+        id: `doc-${x.id}`,
         type: "Arquivo",
         title: x.name,
         detail: x.tags.join(" "),
         go: "Biblioteca",
       })),
       ...goals.map((x) => ({
+        id: `goal-${x.id}`,
         type: "Meta",
         title: x.title,
         detail: x.why,
@@ -1441,6 +1465,7 @@ export default function App() {
             stopSpeech();
             setMessages([
               {
+                id: makeId(),
                 role: "assistant",
                 text: "Conversa local reiniciada para este perfil.",
               },
@@ -1524,9 +1549,9 @@ export default function App() {
               </button>
             </div>
             {allSearch.length ? (
-              allSearch.map((r, i) => (
+              allSearch.map((r) => (
                 <button
-                  key={i}
+                  key={r.id}
                   onClick={() => {
                     setPage(r.go);
                     setQuery("");
@@ -1762,6 +1787,7 @@ export default function App() {
                 <div className="segmented">
                   {["Todas", "Pendentes", "Concluídas"].map((x) => (
                     <button
+                      key={x}
                       className={taskView === x ? "active" : ""}
                       onClick={() => setTaskView(x)}
                     >
@@ -1783,7 +1809,7 @@ export default function App() {
                     <span>Estimativa: {t.estimate || "—"} min</span>
                     {t.project && <span>Projeto: {t.project}</span>}
                     {t.tags.map((tag) => (
-                      <i>#{tag}</i>
+                      <i key={tag}>#{tag}</i>
                     ))}
                   </div>
                 </div>
@@ -2160,7 +2186,9 @@ export default function App() {
                         d.name.toLowerCase().endsWith(".pdf"),
                     )
                     .map((d) => (
-                      <option value={d.id}>{d.name}</option>
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
                     ))}
                 </select>
                 {activeDoc && <span>{activeDoc.name}</span>}
@@ -2250,7 +2278,7 @@ export default function App() {
                     {annotations
                       .filter((a) => a.docId === activeDoc.id)
                       .map((a) => (
-                        <div className="annotation-row">
+                        <div key={a.id} className="annotation-row">
                           <span>Pág. {a.page}</span>
                           <p>{a.text}</p>
                           <button
@@ -2284,7 +2312,7 @@ export default function App() {
               {studies
                 .filter((s) => matches(s.title + s.subject))
                 .map((s) => (
-                  <div className="study-record">
+                  <div key={s.id} className="study-record">
                     <button
                       className={`habit-check ${s.done ? "on" : ""}`}
                       onClick={() =>
@@ -2324,7 +2352,7 @@ export default function App() {
               />
               <div className="habit-grid">
                 {habits.map((h) => (
-                  <article className="habit-card">
+                  <article key={h.id} className="habit-card">
                     <div className="habit-card-top">
                       <div className="habit-symbol">
                         <Activity size={18} />
@@ -2363,7 +2391,7 @@ export default function App() {
               />
               <div className="goal-list">
                 {goals.map((g) => (
-                  <div className="goal-record">
+                  <div key={g.id} className="goal-record">
                     <div className="goal-mark">
                       <Target size={18} />
                     </div>
@@ -2420,6 +2448,7 @@ export default function App() {
                   <div className="segmented">
                     {(["Mês", "Semana", "Agenda", "Ano"] as const).map((m) => (
                       <button
+                        key={m}
                         className={calendarMode === m ? "active" : ""}
                         onClick={() => setCalendarMode(m)}
                       >
@@ -2462,7 +2491,9 @@ export default function App() {
                 <div className="calendar-grid">
                   {["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"].map(
                     (x) => (
-                      <div className="cal-head">{x}</div>
+                      <div key={x} className="cal-head">
+                        {x}
+                      </div>
                     ),
                   )}
                   {Array.from({ length: 42 }, (_, i) => {
@@ -2488,16 +2519,23 @@ export default function App() {
                       ts = tasks.filter((t) => t.date === ds);
                     return (
                       <div
+                        key={valid ? ds : `empty-${dt}`}
                         className={`cal-cell ${!valid ? "muted" : ""} ${ds === today() ? "is-today" : ""}`}
                       >
                         <span>{valid ? dt : ""}</span>
                         {ev.slice(0, 3).map((e) => (
-                          <small className="event-pill" title={e.title}>
+                          <small
+                            key={e.id}
+                            className="event-pill"
+                            title={e.title}
+                          >
                             {e.time} {e.title}
                           </small>
                         ))}
                         {ts.slice(0, 2).map((t) => (
-                          <small className="task-pill">{t.title}</small>
+                          <small key={t.id} className="task-pill">
+                            {t.title}
+                          </small>
                         ))}
                       </div>
                     );
@@ -2505,29 +2543,34 @@ export default function App() {
                 </div>
               ) : calendarMode === "Ano" ? (
                 <div className="year-grid">
-                  {Array.from({ length: 12 }, (_, i) => (
-                    <button
-                      onClick={() => {
-                        setMonth(new Date(month.getFullYear(), i, 1));
-                        setCalendarMode("Mês");
-                      }}
-                    >
-                      <b>
-                        {new Date(month.getFullYear(), i, 1).toLocaleDateString(
-                          "pt-BR",
-                          { month: "long" },
-                        )}
-                      </b>
-                      <span>
-                        {
-                          events.filter(
-                            (e) => Number(e.date.slice(5, 7)) === i + 1,
-                          ).length
-                        }{" "}
-                        eventos
-                      </span>
-                    </button>
-                  ))}
+                  {Array.from({ length: 12 }, (_, i) => {
+                    const monthDate = new Date(month.getFullYear(), i, 1);
+                    return (
+                      <button
+                        key={monthDate.toISOString()}
+                        onClick={() => {
+                          setMonth(monthDate);
+                          setCalendarMode("Mês");
+                        }}
+                      >
+                        <b>
+                          {monthDate.toLocaleDateString("pt-BR", {
+                            month: "long",
+                          })}
+                        </b>
+                        <span>
+                          {
+                            events.filter(
+                              (e) =>
+                                Number(e.date.slice(5, 7)) ===
+                                monthDate.getMonth() + 1,
+                            ).length
+                          }{" "}
+                          eventos
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="agenda-list">
@@ -2549,19 +2592,19 @@ export default function App() {
                         return d.toLocaleDateString("en-CA");
                       })
                   ).map((ds) => (
-                    <div className="agenda-day">
+                    <div key={ds} className="agenda-day">
                       <b>{fmtDate(ds)}</b>
                       {events
                         .filter((e) => e.date === ds)
                         .map((e) => (
-                          <span>
+                          <span key={e.id}>
                             {e.time} · {e.title}
                           </span>
                         ))}
                       {tasks
                         .filter((t) => t.date === ds && !t.done)
                         .map((t) => (
-                          <span>• {t.title}</span>
+                          <span key={t.id}>• {t.title}</span>
                         ))}
                     </div>
                   ))}
@@ -2570,7 +2613,7 @@ export default function App() {
               <div className="agenda-list">
                 <h4>Eventos e tarefas do período</h4>
                 {userEvents.map((e) => (
-                  <div className="agenda-row">
+                  <div key={e.id} className="agenda-row">
                     <b>
                       {fmtDate(e.date)} · {e.time}
                     </b>
@@ -2684,7 +2727,7 @@ export default function App() {
                 >
                   <option value="">Voz padrão do sistema</option>
                   {ttsVoices.map((v) => (
-                    <option value={v.name}>
+                    <option key={v.voiceURI} value={v.name}>
                       {v.name} · {v.lang}
                     </option>
                   ))}
@@ -2731,6 +2774,7 @@ export default function App() {
               <div className="timeline">
                 {[
                   ...events.map((e) => ({
+                    key: `event-${e.id}`,
                     date: e.date,
                     title: e.title,
                     detail: `Evento · ${e.kind}`,
@@ -2739,18 +2783,21 @@ export default function App() {
                   ...tasks
                     .filter((t) => t.done)
                     .map((t) => ({
+                      key: `task-${t.id}`,
                       date: t.date,
                       title: t.title,
                       detail: "Tarefa concluída",
                       type: "task",
                     })),
                   ...studies.map((s) => ({
+                    key: `study-${s.id}`,
                     date: s.date,
                     title: s.title,
                     detail: `Estudo · ${s.subject} · ${s.minutes} min`,
                     type: "study",
                   })),
                   ...notes.map((n) => ({
+                    key: `note-${n.id}`,
                     date: today(),
                     title: n.title,
                     detail: `Nota · ${n.notebook}`,
@@ -2759,7 +2806,7 @@ export default function App() {
                 ]
                   .sort((a, b) => b.date.localeCompare(a.date))
                   .map((x) => (
-                    <div className="timeline-item">
+                    <div key={x.key} className="timeline-item">
                       <i />
                       <div>
                         <small>
@@ -2807,7 +2854,7 @@ export default function App() {
                 </span>
               </div>
               {reminders.map((r) => (
-                <div className="notification-row">
+                <div key={r.id} className="notification-row">
                   <button
                     className={`habit-check ${r.done ? "on" : ""}`}
                     onClick={() =>
@@ -2860,7 +2907,7 @@ export default function App() {
                 motor de automação no backend.
               </p>
               {automations.map((a) => (
-                <div className="automation-row">
+                <div key={a.id} className="automation-row">
                   <div>
                     <b>{a.name}</b>
                     <span>
@@ -3350,7 +3397,7 @@ export default function App() {
               </div>
               <div className="chat-window">
                 {messages.map((m) => (
-                  <div className={`message ${m.role}`}>
+                  <div key={m.id} className={`message ${m.role}`}>
                     <div className="message-avatar">
                       {m.role === "assistant" ? (
                         <Sparkles size={15} />
