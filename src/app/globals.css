@@ -35,6 +35,21 @@
   --app-border: color-mix(in srgb, var(--app-palette-primary) 16%, transparent);
   --app-text: color-mix(in srgb, var(--app-palette-primary) 28%, #111111);
   --app-muted: color-mix(in srgb, var(--app-palette-primary) 24%, #5a5a5a);
+
+  --badge-green-bg: color-mix(in srgb, var(--app-primary) 22%, transparent);
+  --badge-green-fg: var(--app-primary-text);
+  --badge-lilac-bg: #e2d4ff;
+  --badge-lilac-fg: #5b21b6;
+  --badge-sand-bg: #fde68a;
+  --badge-sand-fg: #92400e;
+  --badge-blue-bg: #bae6fd;
+  --badge-blue-fg: #075985;
+  --badge-high-bg: #fecaca;
+  --badge-high-fg: #991b1b;
+  --badge-medium-bg: #fde68a;
+  --badge-medium-fg: #854d0e;
+  --badge-low-bg: #bbf7d0;
+  --badge-low-fg: #166534;
 }
 
 /* Paletas predefinidas (separadas do modo claro/escuro) */
@@ -72,6 +87,21 @@
   --app-border: color-mix(in srgb, var(--app-palette-primary) 16%, transparent);
   --app-text: color-mix(in srgb, var(--app-palette-primary) 28%, #111111);
   --app-muted: color-mix(in srgb, var(--app-palette-primary) 24%, #5a5a5a);
+
+  --badge-green-bg: color-mix(in srgb, var(--app-primary) 22%, transparent);
+  --badge-green-fg: var(--app-primary-text);
+  --badge-lilac-bg: #e2d4ff;
+  --badge-lilac-fg: #5b21b6;
+  --badge-sand-bg: #fde68a;
+  --badge-sand-fg: #92400e;
+  --badge-blue-bg: #bae6fd;
+  --badge-blue-fg: #075985;
+  --badge-high-bg: #fecaca;
+  --badge-high-fg: #991b1b;
+  --badge-medium-bg: #fde68a;
+  --badge-medium-fg: #854d0e;
+  --badge-low-bg: #bbf7d0;
+  --badge-low-fg: #166534;
 }
 
 /* Modo escuro: surface sempre #121212, demais cores em tons escuros da paleta */
@@ -81,27 +111,57 @@
   --app-primary-text: color-mix(in srgb, var(--app-palette-primary) 45%, #e8e8e8);
   --app-primary-strong: color-mix(in srgb, var(--app-palette-primary) 45%, #080808);
   --app-accent: color-mix(in srgb, var(--app-palette-primary) 28%, #161616);
-  --app-bg: color-mix(in srgb, var(--app-palette-primary) 14%, #0c0c0c);
+  --app-bg: color-mix(in srgb, var(--app-palette-primary) 6%, #121212);
   --app-surface: #121212;
-  --app-surface-muted: color-mix(in srgb, var(--app-palette-primary) 18%, #1a1a1a);
+  --app-surface-muted: color-mix(in srgb, var(--app-palette-primary) 14%, #1a1a1a);
   --app-border: color-mix(in srgb, var(--app-palette-primary) 22%, rgba(255, 255, 255, 0.14));
   --app-text: color-mix(in srgb, var(--app-palette-primary) 12%, #f2f2f2);
   --app-muted: color-mix(in srgb, var(--app-palette-primary) 16%, #a6a6a6);
+
+  --badge-green-bg: color-mix(in srgb, var(--app-primary) 34%, transparent);
+  --badge-green-fg: var(--app-primary-text);
+  --badge-lilac-bg: color-mix(in srgb, #8b5cf6 26%, transparent);
+  --badge-lilac-fg: #c4b5fd;
+  --badge-sand-bg: color-mix(in srgb, #f59e0b 24%, transparent);
+  --badge-sand-fg: #fcd34d;
+  --badge-blue-bg: color-mix(in srgb, #0ea5e9 24%, transparent);
+  --badge-blue-fg: #7dd3fc;
+  --badge-high-bg: color-mix(in srgb, #ef4444 24%, transparent);
+  --badge-high-fg: #fca5a5;
+  --badge-medium-bg: color-mix(in srgb, #f59e0b 24%, transparent);
+  --badge-medium-fg: #fde047;
+  --badge-low-bg: color-mix(in srgb, #22c55e 24%, transparent);
+  --badge-low-fg: #86efac;
 }
 
 @media (prefers-color-scheme: dark) {
   [data-theme="system"] {
-    color-scheme: dark;
+      color-scheme: dark;
     --app-primary: var(--app-palette-primary);
     --app-primary-text: color-mix(in srgb, var(--app-palette-primary) 45%, #e8e8e8);
     --app-primary-strong: color-mix(in srgb, var(--app-palette-primary) 45%, #080808);
     --app-accent: color-mix(in srgb, var(--app-palette-primary) 28%, #161616);
-    --app-bg: color-mix(in srgb, var(--app-palette-primary) 14%, #0c0c0c);
+    --app-bg: color-mix(in srgb, var(--app-palette-primary) 6%, #121212);
     --app-surface: #121212;
-    --app-surface-muted: color-mix(in srgb, var(--app-palette-primary) 18%, #1a1a1a);
+    --app-surface-muted: color-mix(in srgb, var(--app-palette-primary) 14%, #1a1a1a);
     --app-border: color-mix(in srgb, var(--app-palette-primary) 22%, rgba(255, 255, 255, 0.14));
     --app-text: color-mix(in srgb, var(--app-palette-primary) 12%, #f2f2f2);
     --app-muted: color-mix(in srgb, var(--app-palette-primary) 16%, #a6a6a6);
+
+    --badge-green-bg: color-mix(in srgb, var(--app-primary) 34%, transparent);
+    --badge-green-fg: var(--app-primary-text);
+    --badge-lilac-bg: color-mix(in srgb, #8b5cf6 26%, transparent);
+    --badge-lilac-fg: #c4b5fd;
+    --badge-sand-bg: color-mix(in srgb, #f59e0b 24%, transparent);
+    --badge-sand-fg: #fcd34d;
+    --badge-blue-bg: color-mix(in srgb, #0ea5e9 24%, transparent);
+    --badge-blue-fg: #7dd3fc;
+    --badge-high-bg: color-mix(in srgb, #ef4444 24%, transparent);
+    --badge-high-fg: #fca5a5;
+    --badge-medium-bg: color-mix(in srgb, #f59e0b 24%, transparent);
+    --badge-medium-fg: #fde047;
+    --badge-low-bg: color-mix(in srgb, #22c55e 24%, transparent);
+    --badge-low-fg: #86efac;
   }
 }
 

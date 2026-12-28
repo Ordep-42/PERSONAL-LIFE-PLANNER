@@ -76,11 +76,10 @@ export function PanelTitle({
 }
 
 const metricTone: Record<string, string> = {
-  green:
-    "bg-[color-mix(in_srgb,var(--app-primary)_14%,transparent)] text-[var(--app-primary-text)]",
-  lilac: "bg-[#e5def4] text-[#5f4b7a]",
-  sand: "bg-[#e8dcc5] text-[#7b5f3f]",
-  blue: "bg-[#dceaf2] text-[#315c73]",
+  green: "bg-[var(--badge-green-bg)] text-[var(--badge-green-fg)]",
+  lilac: "bg-[var(--badge-lilac-bg)] text-[var(--badge-lilac-fg)]",
+  sand: "bg-[var(--badge-sand-bg)] text-[var(--badge-sand-fg)]",
+  blue: "bg-[var(--badge-blue-bg)] text-[var(--badge-blue-fg)]",
 };
 
 export function Metric({
@@ -122,9 +121,9 @@ export function Metric({
 }
 
 const priorityTone: Record<string, string> = {
-  alta: "bg-[#f5dede] text-[#8a3c3c]",
-  média: "bg-[#f5ecd4] text-[#7c642d]",
-  baixa: "bg-[#dfeee1] text-[#3d6749]",
+  alta: "bg-[var(--badge-high-bg)] text-[var(--badge-high-fg)]",
+  média: "bg-[var(--badge-medium-bg)] text-[var(--badge-medium-fg)]",
+  baixa: "bg-[var(--badge-low-bg)] text-[var(--badge-low-fg)]",
 };
 
 export function TaskRow({
