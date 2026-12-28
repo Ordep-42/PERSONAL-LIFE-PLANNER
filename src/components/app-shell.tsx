@@ -74,7 +74,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             }
           : {}),
       }) as CSSProperties,
-    [font, pref.fontSize, isCustomPalette, pref.customPrimary, pref.customAccent],
+    [
+      font,
+      pref.fontSize,
+      isCustomPalette,
+      pref.customPrimary,
+      pref.customAccent,
+    ],
   );
 
   const sidebar = (

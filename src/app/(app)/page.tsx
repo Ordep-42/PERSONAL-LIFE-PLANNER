@@ -266,7 +266,10 @@ export default function OverviewPage() {
               key={r.id}
               className="flex items-start gap-3 border-b border-[var(--app-border)] py-3 last:border-b-0"
             >
-              <Bell size={16} className="mt-0.5 text-[var(--app-primary-text)]" />
+              <Bell
+                size={16}
+                className="mt-0.5 text-[var(--app-primary-text)]"
+              />
               <div>
                 <b className="block text-sm font-semibold text-[var(--app-text)]">
                   {r.title}
