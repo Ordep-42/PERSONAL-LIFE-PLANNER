@@ -1,8 +1,10 @@
 "use server";
 
 import { AuthError } from "next-auth";
+import { cookies } from "next/headers";
 
-import { signIn } from "@/auth";
+import { signIn, signOut } from "@/auth";
+import { APPEARANCE_COOKIE } from "@/modules/core/appearance";
 
 import { type LoginInput, loginSchema } from "./schema";
 
@@ -30,4 +32,14 @@ export async function loginAction(input: LoginInput): Promise<LoginResult> {
   }
 
   return undefined;
+}
+
+export async function logoutAction(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set(APPEARANCE_COOKIE, "", {
+    path: "/",
+    maxAge: 0,
+    sameSite: "lax",
+  });
+  await signOut({ redirectTo: "/login" });
 }
