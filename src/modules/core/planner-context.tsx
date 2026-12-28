@@ -76,7 +76,7 @@ const paletteColors: Record<string, readonly [string, string]> = {
   forest: ["#31563c", "#e9f1e9"],
   sage: ["#678b5b", "#edf2ec"],
   ocean: ["#41677a", "#e8f0f4"],
-  clay: ["#956b55", "#f3ebe5"],
+  ametyst: ["#3e2c4e", "#e3d1ff"],
 };
 
 function usePlannerState() {

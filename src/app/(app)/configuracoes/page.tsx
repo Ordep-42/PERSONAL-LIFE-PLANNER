@@ -122,7 +122,7 @@ export default function SettingsPage() {
                 <option value="forest">Verde-floresta (original)</option>
                 <option value="sage">Sálvia</option>
                 <option value="ocean">Azul sereno</option>
-                <option value="clay">Terracota suave</option>
+                <option value="ametyst">Ametista</option>
                 <option value="custom">Personalizada</option>
               </select>
             </label>
