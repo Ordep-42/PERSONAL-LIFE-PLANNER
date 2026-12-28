@@ -1,20 +1,19 @@
-"use client";
+import { Activity } from "lucide-react";
 
-import { Activity, Trash2 } from "lucide-react";
-
-import {
-  cx,
-  Empty,
-  iconButtonClass,
-  PageHeading,
-  PanelTitle,
-  surfaceClass,
-} from "@/components/app/primitives";
+import { DeleteRecordButton } from "@/components/app/delete-record-button";
+import { EmptyState } from "@/components/app/empty-state";
+import { HabitToggleButton } from "@/components/app/habit-toggle-button";
+import { PageHeading } from "@/components/app/page-heading";
+import { Card, CardContent } from "@/components/ui/card";
+import { requireUserId } from "@/modules/auth/session";
 import { findNavItem } from "@/modules/core/navigation";
-import { usePlanner } from "@/modules/core/planner-context";
+import { getHabitsForUser } from "@/modules/planner/queries";
 
-export default function HabitsPage() {
-  const { habits, openCreate, toggleHabit, remove } = usePlanner();
+import { HabitDialog } from "./habit-dialog";
+
+export default async function HabitsPage() {
+  const userId = await requireUserId();
+  const habits = await getHabitsForUser(userId);
   const item = findNavItem("/habitos");
 
   return (
@@ -22,63 +21,58 @@ export default function HabitsPage() {
       <PageHeading
         title={item.label}
         description={item.description}
-        actionLabel={item.addLabel}
-        onAction={() => openCreate("habit")}
+        action={<HabitDialog />}
       />
-      <section className={`${surfaceClass} p-5 sm:p-6`}>
-        <PanelTitle
-          title="Seus hábitos"
-          sub="Marque a execução e acompanhe a sequência."
-        />
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {habits.map((h) => (
-            <article
-              key={h.id}
-              className="flex flex-col rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-muted)]/50 p-4"
-            >
-              <div className="flex items-start justify-between">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--app-accent)] text-[var(--app-primary)]">
-                  <Activity size={18} />
-                </span>
-                <button
-                  type="button"
-                  className={iconButtonClass}
-                  aria-label="Excluir hábito"
-                  onClick={() => remove("habits", h.id)}
-                >
-                  <Trash2 size={15} />
-                </button>
+      <Card>
+        <CardContent className="p-5 sm:p-6">
+          <div className="mb-4">
+            <h3 className="text-base font-bold tracking-tight text-foreground">
+              Seus hábitos
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Marque a execução e acompanhe a sequência.
+            </p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {habits.map((habit) => (
+              <div
+                key={habit.id}
+                className="flex flex-col rounded-xl border border-border bg-muted/40 p-4"
+              >
+                <div className="flex items-start justify-between">
+                  <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                    <Activity className="size-4" />
+                  </span>
+                  <DeleteRecordButton
+                    entityKey="habits"
+                    id={habit.id}
+                    ariaLabel="Excluir hábito"
+                    title="Excluir hábito?"
+                  />
+                </div>
+                <h3 className="mt-3 text-base font-bold text-foreground">
+                  {habit.name}
+                </h3>
+                <p className="mt-1 flex-1 text-xs text-muted-foreground">
+                  {habit.frequency} · Meta: {habit.target} {habit.unit}
+                </p>
+                <div className="mt-4 flex items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground">
+                    Sequência: {habit.streak} dias
+                  </span>
+                  <HabitToggleButton
+                    habitId={habit.id}
+                    checked={habit.checked}
+                  />
+                </div>
               </div>
-              <h3 className="mt-3 text-base font-bold text-[var(--app-text)]">
-                {h.name}
-              </h3>
-              <p className="mt-1 flex-1 text-xs text-[var(--app-muted)]">
-                {h.frequency} · Meta: {h.target} {h.unit}
-              </p>
-              <div className="mt-4 flex items-center justify-between gap-2">
-                <span className="text-xs text-[var(--app-muted)]">
-                  Sequência: {h.streak} dias
-                </span>
-                <button
-                  type="button"
-                  className={cx(
-                    "rounded-full px-3 py-1.5 text-xs font-semibold transition",
-                    h.checked
-                      ? "bg-[var(--app-primary)] text-white"
-                      : "border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] hover:border-[var(--app-primary)]",
-                  )}
-                  onClick={() => toggleHabit(h.id)}
-                >
-                  {h.checked ? "Feito hoje" : "Marcar feito"}
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
-        {habits.length === 0 ? (
-          <Empty text="Nenhum hábito cadastrado." />
-        ) : null}
-      </section>
+            ))}
+          </div>
+          {habits.length === 0 ? (
+            <EmptyState text="Nenhum hábito cadastrado." />
+          ) : null}
+        </CardContent>
+      </Card>
     </div>
   );
 }
