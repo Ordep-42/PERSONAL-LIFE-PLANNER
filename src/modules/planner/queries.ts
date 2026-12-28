@@ -1,6 +1,6 @@
 import "server-only";
 
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, lte, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import {
@@ -30,6 +30,7 @@ import type {
   Preference,
   State,
 } from "@/modules/core/types";
+import { today } from "@/modules/core/utils";
 
 import {
   formatDateTime,
@@ -329,4 +330,479 @@ export async function getPlannerSnapshot(
     : { ...defaultIntegration };
 
   return { data, academic, integration };
+}
+
+// ============================================================
+// Queries por página (Server Components)
+// ============================================================
+
+export async function getPreferencesForUser(
+  userId: string,
+): Promise<Preference> {
+  const [row] = await db
+    .select()
+    .from(preferences)
+    .where(eq(preferences.userId, userId))
+    .limit(1);
+  return row ? toPreference(row) : { ...defaultPreference };
+}
+
+export async function getIntegrationForUser(
+  userId: string,
+): Promise<IntegrationSettings> {
+  const [row] = await db
+    .select()
+    .from(integrationSettings)
+    .where(eq(integrationSettings.userId, userId))
+    .limit(1);
+  return row
+    ? {
+        apiBaseUrl: row.apiBaseUrl,
+        aiProvider: row.aiProvider,
+        model: row.model,
+        authMode: row.authMode,
+        syncEnabled: row.syncEnabled,
+      }
+    : { ...defaultIntegration };
+}
+
+export async function getShellData(userId: string) {
+  const [prefRows, taskCountRows, reminderCountRows] = await Promise.all([
+    db
+      .select()
+      .from(preferences)
+      .where(eq(preferences.userId, userId))
+      .limit(1),
+    db
+      .select({ value: count() })
+      .from(tasks)
+      .where(and(eq(tasks.userId, userId), eq(tasks.done, false))),
+    db
+      .select({ value: count() })
+      .from(reminders)
+      .where(and(eq(reminders.userId, userId), eq(reminders.done, false))),
+  ]);
+  const prefRow = prefRows[0];
+  return {
+    preferences: prefRow ? toPreference(prefRow) : { ...defaultPreference },
+    openTasks: Number(taskCountRows[0]?.value ?? 0),
+    pendingReminders: Number(reminderCountRows[0]?.value ?? 0),
+  };
+}
+
+export async function getTasksForUser(userId: string) {
+  const [taskRows, projectRows] = await Promise.all([
+    db
+      .select()
+      .from(tasks)
+      .where(eq(tasks.userId, userId))
+      .orderBy(desc(tasks.createdAt)),
+    db
+      .select({ id: projects.id, name: projects.name })
+      .from(projects)
+      .where(eq(projects.userId, userId)),
+  ]);
+  const projectNames = new Map(projectRows.map((row) => [row.id, row.name]));
+  return {
+    tasks: taskRows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      description: row.description,
+      category: row.category,
+      date: row.date,
+      priority: labelForPriority(row.priority),
+      done: row.done,
+      project: row.projectId ? (projectNames.get(row.projectId) ?? "") : "",
+      tags: row.tags,
+      status: labelForTaskStatus(row.status),
+      estimate: row.estimate,
+      actual: row.actual,
+    })),
+    projects: projectRows,
+  };
+}
+
+export async function getProjectsForUser(userId: string) {
+  const rows = await db
+    .select()
+    .from(projects)
+    .where(eq(projects.userId, userId))
+    .orderBy(desc(projects.createdAt));
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    color: row.color,
+    progress: row.progress,
+    status: labelForProjectStatus(row.status),
+    deadline: row.deadline ?? "",
+  }));
+}
+
+export async function getNotesForUser(userId: string) {
+  const rows = await db
+    .select()
+    .from(notes)
+    .where(eq(notes.userId, userId))
+    .orderBy(desc(notes.updatedAt));
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    tag: row.tag,
+    updated: formatDateTime(row.updatedAt),
+    notebook: row.notebook,
+  }));
+}
+
+export async function getGoalsForUser(userId: string) {
+  const rows = await db
+    .select()
+    .from(goals)
+    .where(eq(goals.userId, userId))
+    .orderBy(desc(goals.createdAt));
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    why: row.why,
+    progress: row.progress,
+    target: row.target,
+  }));
+}
+
+export async function getHabitsForUser(userId: string) {
+  const rows = await db
+    .select()
+    .from(habits)
+    .where(eq(habits.userId, userId))
+    .orderBy(desc(habits.createdAt));
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    frequency: labelForHabitFrequency(row.frequency),
+    streak: row.streak,
+    checked: row.checked,
+    target: row.target,
+    unit: row.unit,
+  }));
+}
+
+export async function getStudiesForUser(userId: string) {
+  const rows = await db
+    .select()
+    .from(studies)
+    .where(eq(studies.userId, userId))
+    .orderBy(desc(studies.createdAt));
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    subject: row.subject,
+    kind: row.kind,
+    date: row.date,
+    minutes: row.minutes,
+    done: row.done,
+  }));
+}
+
+export async function getRemindersForUser(userId: string) {
+  const rows = await db
+    .select()
+    .from(reminders)
+    .where(eq(reminders.userId, userId))
+    .orderBy(desc(reminders.createdAt));
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    due: row.due.toISOString(),
+    done: row.done,
+    channel: row.channel,
+  }));
+}
+
+export async function getAutomationsForUser(userId: string) {
+  const rows = await db
+    .select()
+    .from(automations)
+    .where(eq(automations.userId, userId))
+    .orderBy(desc(automations.createdAt));
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    trigger: labelForAutomationTrigger(row.trigger),
+    action: labelForAutomationAction(row.action),
+    enabled: row.enabled,
+  }));
+}
+
+export async function getAcademicForUser(userId: string) {
+  const [courseRows, assessmentRows] = await Promise.all([
+    db
+      .select()
+      .from(academicCourses)
+      .where(eq(academicCourses.userId, userId))
+      .orderBy(desc(academicCourses.createdAt)),
+    db
+      .select()
+      .from(academicAssessments)
+      .where(eq(academicAssessments.userId, userId))
+      .orderBy(desc(academicAssessments.createdAt)),
+  ]);
+  return {
+    courses: courseRows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      code: row.code,
+      teacher: row.teacher,
+      period: row.period,
+    })),
+    assessments: assessmentRows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      courseId: row.courseId,
+      date: row.date,
+      kind: labelForAssessmentKind(row.kind),
+      weight: row.weight,
+      grade: row.grade,
+    })),
+  };
+}
+
+export async function getLibraryForUser(userId: string) {
+  const [docRows, folderRows] = await Promise.all([
+    db
+      .select()
+      .from(docs)
+      .where(eq(docs.userId, userId))
+      .orderBy(desc(docs.createdAt)),
+    db
+      .select()
+      .from(folders)
+      .where(eq(folders.userId, userId))
+      .orderBy(asc(folders.name)),
+  ]);
+  const folderNames = new Map(folderRows.map((row) => [row.id, row.name]));
+  return {
+    docs: docRows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      type: row.type,
+      size: row.size,
+      added: row.createdAt.toISOString(),
+      tags: row.tags,
+      folder: row.folderId
+        ? (folderNames.get(row.folderId) ?? "Geral")
+        : "Geral",
+      source: row.source,
+      url: row.url ?? undefined,
+    })),
+    folders: folderRows.map((row) => row.name),
+  };
+}
+
+export async function getReaderForUser(userId: string) {
+  const [docRows, annotationRows, readingRows] = await Promise.all([
+    db
+      .select()
+      .from(docs)
+      .where(eq(docs.userId, userId))
+      .orderBy(desc(docs.createdAt)),
+    db
+      .select()
+      .from(annotations)
+      .where(eq(annotations.userId, userId))
+      .orderBy(desc(annotations.createdAt)),
+    db
+      .select()
+      .from(readingPositions)
+      .where(eq(readingPositions.userId, userId)),
+  ]);
+  const readingPositionsMap: Record<string, number> = {};
+  for (const row of readingRows) {
+    readingPositionsMap[row.docId] = row.page;
+  }
+  return {
+    docs: docRows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      type: row.type,
+      size: row.size,
+      added: row.createdAt.toISOString(),
+      tags: row.tags,
+      folder: "Geral",
+      source: row.source,
+      url: row.url ?? undefined,
+    })),
+    annotations: annotationRows.map((row) => ({
+      id: row.id,
+      docId: row.docId,
+      page: row.page,
+      text: row.text,
+      created: row.createdAt.toISOString(),
+      kind: row.kind,
+    })),
+    readingPositions: readingPositionsMap,
+  };
+}
+
+// ============================================================
+// Visão geral (agregações e prévias enxutas)
+// ============================================================
+
+export async function getDashboardData(userId: string) {
+  const [
+    taskStatsRows,
+    projectCountRows,
+    goalCountRows,
+    eventCountRows,
+    openTaskRows,
+    eventRows,
+    reminderRows,
+  ] = await Promise.all([
+    db
+      .select({
+        total: count(),
+        done: sql<number>`count(*) filter (where ${tasks.done})`.mapWith(
+          Number,
+        ),
+      })
+      .from(tasks)
+      .where(eq(tasks.userId, userId)),
+    db
+      .select({ value: count() })
+      .from(projects)
+      .where(eq(projects.userId, userId)),
+    db.select({ value: count() }).from(goals).where(eq(goals.userId, userId)),
+    db.select({ value: count() }).from(events).where(eq(events.userId, userId)),
+    db
+      .select({
+        id: tasks.id,
+        title: tasks.title,
+        category: tasks.category,
+        date: tasks.date,
+        priority: tasks.priority,
+        done: tasks.done,
+      })
+      .from(tasks)
+      .where(and(eq(tasks.userId, userId), eq(tasks.done, false)))
+      .orderBy(asc(tasks.date), desc(tasks.priority))
+      .limit(5),
+    db
+      .select({
+        id: events.id,
+        title: events.title,
+        date: events.date,
+        startTime: events.startTime,
+        kind: events.kind,
+      })
+      .from(events)
+      .where(and(eq(events.userId, userId), gte(events.date, today())))
+      .orderBy(asc(events.date), asc(events.startTime))
+      .limit(4),
+    db
+      .select({
+        id: reminders.id,
+        title: reminders.title,
+        due: reminders.due,
+      })
+      .from(reminders)
+      .where(and(eq(reminders.userId, userId), eq(reminders.done, false)))
+      .orderBy(asc(reminders.due))
+      .limit(4),
+  ]);
+
+  const taskStats = taskStatsRows[0];
+
+  return {
+    taskStats: {
+      total: Number(taskStats?.total ?? 0),
+      done: Number(taskStats?.done ?? 0),
+    },
+    projectCount: Number(projectCountRows[0]?.value ?? 0),
+    goalCount: Number(goalCountRows[0]?.value ?? 0),
+    eventCount: Number(eventCountRows[0]?.value ?? 0),
+    openTasks: openTaskRows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      category: row.category,
+      date: row.date,
+      priority: labelForPriority(row.priority),
+      done: row.done,
+    })),
+    upcomingEvents: eventRows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      date: row.date,
+      time: row.startTime,
+      kind: row.kind,
+    })),
+    pendingReminders: reminderRows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      due: row.due.toISOString(),
+    })),
+  };
+}
+
+// ============================================================
+// Calendário (eventos + tarefas por intervalo de datas)
+// ============================================================
+
+export async function getCalendarData(
+  userId: string,
+  from: string,
+  to: string,
+) {
+  const [eventRows, taskRows, kindRows] = await Promise.all([
+    db
+      .select({
+        id: events.id,
+        title: events.title,
+        date: events.date,
+        startTime: events.startTime,
+        kind: events.kind,
+      })
+      .from(events)
+      .where(
+        and(
+          eq(events.userId, userId),
+          gte(events.date, from),
+          lte(events.date, to),
+        ),
+      )
+      .orderBy(asc(events.date), asc(events.startTime), asc(events.title)),
+    db
+      .select({
+        id: tasks.id,
+        title: tasks.title,
+        date: tasks.date,
+        done: tasks.done,
+        category: tasks.category,
+      })
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.userId, userId),
+          gte(tasks.date, from),
+          lte(tasks.date, to),
+        ),
+      )
+      .orderBy(asc(tasks.date), asc(tasks.title)),
+    db
+      .selectDistinct({ kind: events.kind })
+      .from(events)
+      .where(eq(events.userId, userId))
+      .orderBy(asc(events.kind)),
+  ]);
+
+  return {
+    events: eventRows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      date: row.date,
+      time: row.startTime,
+      kind: row.kind,
+    })),
+    tasks: taskRows,
+    kinds: kindRows.map((row) => row.kind),
+  };
 }

@@ -1,5 +1,12 @@
 import type { IntegrationSettings, Preference, State } from "./types";
 
+export const PALETTE_COLORS: Record<string, readonly [string, string]> = {
+  forest: ["#31563c", "#e9f1e9"],
+  sage: ["#617b68", "#edf2ec"],
+  ocean: ["#41677a", "#e8f0f4"],
+  clay: ["#956b55", "#f3ebe5"],
+};
+
 export const DEFAULT_FOLDERS = [
   "Geral",
   "Acadêmico",

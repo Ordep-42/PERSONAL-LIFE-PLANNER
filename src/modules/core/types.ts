@@ -184,18 +184,6 @@ export type OwnedStateKey =
 
 export type EntityKey = OwnedStateKey;
 
-export type BackupFile = {
-  id: string;
-  data: string;
-  type: string;
-};
-
-export type BackupPayload = {
-  format?: string;
-  state?: Partial<State>;
-  files?: BackupFile[];
-};
-
 export type ChatCompletionResponse = {
   choices?: Array<{ message?: { content?: string } }>;
 };
