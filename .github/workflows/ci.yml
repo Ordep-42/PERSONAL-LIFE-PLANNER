@@ -11,6 +11,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  DATABASE_URL: postgresql://planner:planner@localhost:5432/planner
+  AUTH_SECRET: ci-build-secret-at-least-32-characters-long
+
 jobs:
   validate:
     runs-on: ubuntu-latest

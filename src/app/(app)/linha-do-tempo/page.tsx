@@ -1,6 +1,10 @@
 "use client";
 
-import { PageHeading, PanelTitle, surfaceClass } from "@/components/ui";
+import {
+  PageHeading,
+  PanelTitle,
+  surfaceClass,
+} from "@/components/app/primitives";
 import { findNavItem } from "@/modules/core/navigation";
 import { usePlanner } from "@/modules/core/planner-context";
 import { fmtDate, today } from "@/modules/core/utils";

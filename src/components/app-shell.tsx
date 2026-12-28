@@ -1,21 +1,14 @@
 "use client";
 
-import {
-  Bell,
-  Check,
-  ChevronDown,
-  Menu,
-  Search,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { Bell, Check, LogOut, Menu, Search, Sparkles, X } from "lucide-react";
+import { signOut, useSession } from "next-auth/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
+import { cx } from "@/components/app/primitives";
 import { CreateModal } from "@/components/create-modal";
-import { cx } from "@/components/ui";
 import { findNavItem, NAV_GROUPS, NAV_ITEMS } from "@/modules/core/navigation";
 import { usePlanner, usePlannerSearch } from "@/modules/core/planner-context";
 
@@ -25,14 +18,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     theme,
     density,
     font,
-    user,
-    toggleUser,
     reminders,
     openTasks,
     query,
     setQuery,
     toast,
   } = usePlanner();
+  const { data: session } = useSession();
+  const accountName = session?.user?.name ?? "Conta";
+  const accountEmail = session?.user?.email ?? "";
+  const accountInitial = accountName.slice(0, 1).toUpperCase();
   const pathname = usePathname();
   const router = useRouter();
   const [mobile, setMobile] = useState(false);
@@ -78,23 +73,28 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="mt-6 px-2 text-[10px] font-semibold tracking-[0.18em] text-[var(--app-muted)]">
         SEU WORKSPACE
       </div>
-      <button
-        type="button"
-        onClick={toggleUser}
-        className="mt-2 flex items-center gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-3 py-2.5 text-left transition hover:border-[var(--app-primary)]/40"
-      >
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--app-primary)] text-sm font-bold text-white">
-          {user[0]}
+      <div className="mt-2 flex items-center gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-muted)] px-3 py-2.5">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--app-primary)] text-sm font-bold text-white">
+          {accountInitial}
         </span>
         <span className="min-w-0 flex-1">
           <b className="block truncate text-sm font-semibold text-[var(--app-text)]">
-            {user}
+            {accountName}
           </b>
           <small className="block truncate text-[11px] text-[var(--app-muted)]">
-            Perfil local · dados separados
+            {accountEmail}
           </small>
         </span>
-        <ChevronDown size={15} className="text-[var(--app-muted)]" />
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          void signOut({ callbackUrl: "/login" });
+        }}
+        className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--app-border)] px-3 py-2 text-xs font-semibold text-[var(--app-muted)] transition hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-text)]"
+      >
+        <LogOut size={14} />
+        Sair da conta
       </button>
 
       <nav className="mt-5 flex-1 space-y-5 overflow-y-auto pr-1">
@@ -218,7 +218,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               ) : null}
             </Link>
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--app-primary)] text-sm font-bold text-white">
-              {user[0]}
+              {accountInitial}
             </div>
           </div>
         </header>

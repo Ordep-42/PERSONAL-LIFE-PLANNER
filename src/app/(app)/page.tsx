@@ -22,7 +22,7 @@ import {
   secondaryButtonClass,
   surfaceClass,
   TaskRow,
-} from "@/components/ui";
+} from "@/components/app/primitives";
 import { usePlanner } from "@/modules/core/planner-context";
 import { fmtDate, today } from "@/modules/core/utils";
 

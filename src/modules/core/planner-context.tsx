@@ -79,7 +79,7 @@ const paletteColors: Record<string, readonly [string, string]> = {
   clay: ["#956b55", "#f3ebe5"],
 };
 
-function usePlannerState() {
+function usePlannerState(initialUser: Person) {
   const [loaded, setLoaded] = useState(false);
   const [data, setData] = useState<State>(initial);
   const [academic, setAcademic] = useState<AcademicState>({
@@ -93,7 +93,7 @@ function usePlannerState() {
     authMode: "backend",
     syncEnabled: false,
   });
-  const [user, setUser] = useState<Person>("Larissa");
+  const user = initialUser;
   const [online, setOnline] = useState(true);
   const [toast, setToast] = useState("");
   const toastTimer = useRef<number | null>(null);
@@ -1079,19 +1079,6 @@ function usePlannerState() {
     setFocus(focusMinutes(focusMode) * 60);
   };
 
-  const toggleUser = () => {
-    setUser((current) => (current === "Larissa" ? "Pedro" : "Larissa"));
-    setActiveDoc(null);
-    setDocUrl("");
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
-    setSpeaking(false);
-    setMessages([
-      welcomeMessage("Conversa local reiniciada para este perfil."),
-    ]);
-  };
-
   const time =
     String(Math.floor(focus / 60)).padStart(2, "0") +
     ":" +
@@ -1106,7 +1093,6 @@ function usePlannerState() {
     integration,
     setIntegration,
     user,
-    toggleUser,
     online,
     toast,
     notify: notifyCopy,
@@ -1213,8 +1199,14 @@ export type PlannerContextValue = ReturnType<typeof usePlannerState>;
 
 const PlannerContext = createContext<PlannerContextValue | null>(null);
 
-export function PlannerProvider({ children }: { children: ReactNode }) {
-  const value = usePlannerState();
+export function PlannerProvider({
+  children,
+  initialUser,
+}: {
+  children: ReactNode;
+  initialUser: Person;
+}) {
+  const value = usePlannerState(initialUser);
   return (
     <PlannerContext.Provider value={value}>{children}</PlannerContext.Provider>
   );

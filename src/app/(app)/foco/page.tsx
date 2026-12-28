@@ -11,7 +11,7 @@ import {
   selectClass,
   surfaceClass,
   textareaClass,
-} from "@/components/ui";
+} from "@/components/app/primitives";
 import {
   findNavItem,
   focusMinutes,

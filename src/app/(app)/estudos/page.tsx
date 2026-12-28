@@ -9,7 +9,7 @@ import {
   PageHeading,
   PanelTitle,
   surfaceClass,
-} from "@/components/ui";
+} from "@/components/app/primitives";
 import { findNavItem } from "@/modules/core/navigation";
 import { usePlanner } from "@/modules/core/planner-context";
 import { fmtDate } from "@/modules/core/utils";

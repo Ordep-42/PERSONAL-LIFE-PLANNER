@@ -17,7 +17,7 @@ import {
   PanelTitle,
   selectClass,
   surfaceClass,
-} from "@/components/ui";
+} from "@/components/app/primitives";
 import { findNavItem } from "@/modules/core/navigation";
 import { colorPalette, usePlanner } from "@/modules/core/planner-context";
 

@@ -4,11 +4,12 @@ import {
   AlertTriangle,
   CheckCircle2,
   HardDrive,
+  LogOut,
   ShieldCheck,
   Wifi,
   WifiOff,
 } from "lucide-react";
-import { useState } from "react";
+import { signOut, useSession } from "next-auth/react";
 
 import {
   inputClass,
@@ -19,15 +20,14 @@ import {
   selectClass,
   surfaceClass,
   Switch,
-} from "@/components/ui";
+} from "@/components/app/primitives";
 import { findNavItem } from "@/modules/core/navigation";
 import { usePlanner } from "@/modules/core/planner-context";
 
 export default function AccountPage() {
-  const { integration, setIntegration, apiKey, setApiKey, online, notify } =
+  const { integration, setIntegration, apiKey, setApiKey, online } =
     usePlanner();
-  const [loginEmail, setLoginEmail] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
+  const { data: session } = useSession();
   const item = findNavItem("/conta");
 
   return (
@@ -36,82 +36,50 @@ export default function AccountPage() {
       <div className="grid gap-6 xl:grid-cols-2">
         <section className={`${surfaceClass} p-5 sm:p-6`}>
           <PanelTitle
-            title="Autenticação e contas"
-            sub="Estrutura preparada para autenticação real no backend."
+            title="Conta e autenticação"
+            sub="Sessão gerenciada pelo Auth.js com validação no servidor."
           />
           <div className="flex items-start gap-3 rounded-2xl bg-[var(--app-accent)] p-4 text-[var(--app-primary)]">
             <ShieldCheck size={19} className="mt-0.5 shrink-0" />
             <div>
-              <b className="text-sm font-semibold">Modo local ativo</b>
+              <b className="text-sm font-semibold">Autenticação ativa</b>
               <p className="mt-0.5 text-xs leading-relaxed text-[var(--app-muted)]">
-                A alternância Larissa/Pedro da V3 não é autenticação e não
-                oferece isolamento seguro. Login real exige API, banco de dados
-                e autorização no servidor.
+                Você está autenticado com uma sessão JWT em cookie HttpOnly.
+                Todas as páginas do Planner exigem login.
               </p>
             </div>
           </div>
 
           <div className="mt-4 space-y-3 rounded-2xl border border-[var(--app-border)] p-4">
-            <b className="block text-sm font-semibold text-[var(--app-text)]">
-              Entrar na sua conta
-            </b>
-            <p className="text-xs text-[var(--app-muted)]">
-              Formulário preparado. A autenticação será habilitada quando o
-              serviço de identidade estiver conectado.
-            </p>
-            <input
-              type="email"
-              autoComplete="username"
-              className={inputClass}
-              value={loginEmail}
-              onChange={(e) => setLoginEmail(e.target.value)}
-              placeholder="E-mail"
-            />
-            <input
-              type="password"
-              autoComplete="current-password"
-              className={inputClass}
-              value={loginPassword}
-              onChange={(e) => setLoginPassword(e.target.value)}
-              placeholder="Senha"
-            />
+            <div>
+              <span className="block text-xs font-semibold tracking-wide text-[var(--app-muted)]">
+                Nome
+              </span>
+              <b className="text-sm font-semibold text-[var(--app-text)]">
+                {session?.user?.name ?? "—"}
+              </b>
+            </div>
+            <div>
+              <span className="block text-xs font-semibold tracking-wide text-[var(--app-muted)]">
+                E-mail
+              </span>
+              <b className="text-sm font-semibold text-[var(--app-text)]">
+                {session?.user?.email ?? "—"}
+              </b>
+            </div>
             <button
               type="button"
               className={primaryButtonClass}
-              disabled={
-                !integration.apiBaseUrl || !loginEmail || !loginPassword
-              }
-              onClick={() =>
-                notify(
-                  "O endpoint de autenticação ainda precisa ser implementado no backend.",
-                )
-              }
+              onClick={() => {
+                void signOut({ callbackUrl: "/login" });
+              }}
             >
-              Entrar
+              <LogOut size={15} />
+              Sair da conta
             </button>
-            <span className="block text-xs text-[var(--app-muted)]">
-              Cadastro, recuperação de senha, verificação de e-mail e gestão de
-              sessões dependem do backend.
-            </span>
           </div>
 
           <div className="mt-4 space-y-4">
-            <label className={labelClass}>
-              Modo de autenticação
-              <select
-                className={selectClass}
-                value={integration.authMode}
-                onChange={(e) =>
-                  setIntegration((x) => ({
-                    ...x,
-                    authMode: e.target.value,
-                  }))
-                }
-              >
-                <option value="backend">Backend próprio (recomendado)</option>
-                <option value="oidc">OIDC / OAuth 2.0</option>
-              </select>
-            </label>
             <label className={labelClass}>
               URL base da API
               <input
@@ -128,9 +96,8 @@ export default function AccountPage() {
             </label>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-[var(--app-muted)]">
-            Contratos e rotas propostas estão documentados em
-            docs/API_E_BACKEND.md. Configure CORS e autenticação no servidor
-            antes de publicar.
+            A sincronização dos dados do Planner com o Postgres e os ajustes de
+            conta entram nas próximas etapas da migração.
           </p>
         </section>
 

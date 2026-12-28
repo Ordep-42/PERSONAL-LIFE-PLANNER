@@ -9,7 +9,7 @@ import {
   secondaryButtonClass,
   selectClass,
   textareaClass,
-} from "@/components/ui";
+} from "@/components/app/primitives";
 import { usePlanner } from "@/modules/core/planner-context";
 import type { ModalKind } from "@/modules/core/types";
 

@@ -18,7 +18,7 @@ import {
   selectClass,
   surfaceClass,
   textareaClass,
-} from "@/components/ui";
+} from "@/components/app/primitives";
 import { findNavItem } from "@/modules/core/navigation";
 import { usePlanner } from "@/modules/core/planner-context";
 import { downloadBlob } from "@/modules/core/utils";
