@@ -1,5 +1,3 @@
-export type Person = "Larissa" | "Pedro";
-
 export type Task = {
   id: string;
   title: string;
@@ -8,7 +6,6 @@ export type Task = {
   date: string;
   priority: string;
   done: boolean;
-  owner: Person;
   project: string;
   tags: string[];
   status: string;
@@ -23,7 +20,6 @@ export type Project = {
   color: string;
   progress: number;
   status: string;
-  owner: Person;
   deadline: string;
 };
 
@@ -33,7 +29,6 @@ export type Note = {
   body: string;
   tag: string;
   updated: string;
-  owner: Person;
   notebook: string;
 };
 
@@ -43,7 +38,6 @@ export type Goal = {
   why: string;
   progress: number;
   target: string;
-  owner: Person;
 };
 
 export type Habit = {
@@ -52,7 +46,6 @@ export type Habit = {
   frequency: string;
   streak: number;
   checked: boolean;
-  owner: Person;
   target: number;
   unit: string;
 };
@@ -65,7 +58,6 @@ export type Study = {
   date: string;
   minutes: number;
   done: boolean;
-  owner: Person;
 };
 
 export type Event = {
@@ -75,7 +67,6 @@ export type Event = {
   time: string;
   endTime: string;
   kind: string;
-  owner: Person;
   description: string;
   allDay: boolean;
   location: string;
@@ -88,7 +79,6 @@ export type Doc = {
   type: string;
   size: number;
   added: string;
-  owner: Person;
   tags: string[];
   folder: string;
   source: "file" | "link";
@@ -99,7 +89,6 @@ export type Reminder = {
   id: string;
   title: string;
   due: string;
-  owner: Person;
   done: boolean;
   channel: "app" | "browser";
 };
@@ -110,7 +99,6 @@ export type Annotation = {
   page: number;
   text: string;
   created: string;
-  owner: Person;
   kind: "comment" | "highlight";
 };
 
@@ -120,7 +108,6 @@ export type Automation = {
   trigger: "task-due" | "task-complete" | "habit-check";
   action: "notify" | "create-task";
   enabled: boolean;
-  owner: Person;
 };
 
 export type Preference = {
@@ -140,7 +127,6 @@ export type Course = {
   code: string;
   teacher: string;
   period: string;
-  owner: Person;
 };
 
 export type Assessment = {
@@ -151,7 +137,6 @@ export type Assessment = {
   kind: string;
   weight: number;
   grade: number | null;
-  owner: Person;
 };
 
 export type AcademicState = {
@@ -180,7 +165,7 @@ export type State = {
   annotations: Annotation[];
   automations: Automation[];
   folders: string[];
-  preferences: Record<Person, Preference>;
+  preferences: Preference;
   readingPositions: Record<string, number>;
 };
 

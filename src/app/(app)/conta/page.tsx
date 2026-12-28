@@ -96,8 +96,8 @@ export default function AccountPage() {
             </label>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-[var(--app-muted)]">
-            A sincronização dos dados do Planner com o Postgres e os ajustes de
-            conta entram nas próximas etapas da migração.
+            Os dados do Planner já são persistidos no PostgreSQL e isolados por
+            conta autenticada.
           </p>
         </section>
 
@@ -113,16 +113,16 @@ export default function AccountPage() {
                 {online ? "Online" : "Offline"}
               </span>
               <span className="flex items-center gap-2 rounded-xl bg-[var(--app-surface-muted)] px-3 py-2">
-                <HardDrive size={17} /> Dados locais: disponíveis neste
-                navegador
+                <HardDrive size={17} /> Dados no servidor: PostgreSQL
               </span>
               <span className="flex items-center gap-2 rounded-xl bg-[var(--app-surface-muted)] px-3 py-2">
-                <AlertTriangle size={17} /> Sincronização remota: não conectada
+                <AlertTriangle size={17} /> Sincronização entre dispositivos:
+                pendente
               </span>
             </div>
             <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-[var(--app-border)] p-3">
               <span className="text-sm text-[var(--app-text)]">
-                Habilitar sincronização quando backend estiver pronto
+                Preferência de sincronização entre dispositivos
               </span>
               <Switch
                 checked={integration.syncEnabled}

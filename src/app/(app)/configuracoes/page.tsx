@@ -159,7 +159,7 @@ export default function SettingsPage() {
           <section className={`${surfaceClass} p-5 sm:p-6`}>
             <PanelTitle
               title="Dados e portabilidade"
-              sub="Faça cópias de segurança e restaure seus dados locais."
+              sub="Faça cópias de segurança e restaure os dados da sua conta."
             />
             <div className="flex flex-wrap gap-3">
               <button
@@ -188,8 +188,8 @@ export default function SettingsPage() {
               </label>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-[var(--app-muted)]">
-              O backup inclui registros dos dois perfis e arquivos armazenados
-              neste navegador. Guarde o JSON em local seguro.
+              O backup inclui os dados da sua conta e os arquivos armazenados no
+              servidor. Guarde o JSON em local seguro.
             </p>
             <button
               type="button"
@@ -197,21 +197,21 @@ export default function SettingsPage() {
               onClick={() => {
                 if (
                   window.confirm(
-                    "Apagar todos os dados locais deste navegador? Esta ação não pode ser desfeita sem backup.",
+                    "Apagar todos os dados da sua conta? Esta ação não pode ser desfeita sem backup.",
                   )
                 ) {
                   resetData();
                 }
               }}
             >
-              <Trash2 size={15} /> Apagar dados locais
+              <Trash2 size={15} /> Apagar dados da conta
             </button>
           </section>
 
           <section className={`${surfaceClass} p-5 sm:p-6`}>
             <PanelTitle
-              title="Estado do dispositivo"
-              sub="Informações desta sessão de navegador."
+              title="Estado do ambiente"
+              sub="Informações da conta e da conexão."
             />
             <div className="space-y-2 text-xs text-[var(--app-muted)]">
               <span className="flex items-center gap-2 rounded-xl bg-[var(--app-surface-muted)] px-3 py-2">
@@ -219,16 +219,15 @@ export default function SettingsPage() {
                 {online ? "Online" : "Offline"}
               </span>
               <span className="flex items-center gap-2 rounded-xl bg-[var(--app-surface-muted)] px-3 py-2">
-                <HardDrive size={17} /> Persistência: localStorage + IndexedDB
+                <HardDrive size={17} /> Persistência: PostgreSQL
               </span>
               <span className="flex items-center gap-2 rounded-xl bg-[var(--app-surface-muted)] px-3 py-2">
-                <ShieldCheck size={17} /> Perfil atual: {user}
+                <ShieldCheck size={17} /> Conta atual: {user}
               </span>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-[var(--app-muted)]">
-              Os dados não sincronizam entre dispositivos e a alternância de
-              perfil não é autenticação. Para privacidade real entre contas, é
-              necessário backend com login e autorização no servidor.
+              Os dados ficam salvos no PostgreSQL e vinculados à sua conta
+              autenticada. Outras contas não acessam seus registros.
             </p>
           </section>
         </div>

@@ -63,7 +63,7 @@ export default function LibraryPage() {
           Adicione arquivos à sua biblioteca
         </h3>
         <p className="mt-1 max-w-md text-sm text-[var(--app-muted)]">
-          Os arquivos são armazenados no IndexedDB deste navegador, não apenas
+          Os arquivos são armazenados no banco de dados (PostgreSQL), não apenas
           registrados como metadados.
         </p>
         <button
@@ -109,7 +109,7 @@ export default function LibraryPage() {
       <section className={`${surfaceClass} p-5 sm:p-6`}>
         <PanelTitle
           title="Biblioteca pessoal"
-          sub={`${docs.length} itens · ${docs.filter((d) => d.source === "file").length} arquivos locais`}
+          sub={`${docs.length} itens · ${docs.filter((d) => d.source === "file").length} arquivos`}
         />
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <select
@@ -125,7 +125,7 @@ export default function LibraryPage() {
             ))}
           </select>
           <span className="text-xs text-[var(--app-muted)]">
-            Armazenamento local do navegador
+            Armazenamento no servidor
           </span>
         </div>
 

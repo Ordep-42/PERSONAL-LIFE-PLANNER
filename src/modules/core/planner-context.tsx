@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -9,22 +10,46 @@ import {
   useRef,
   useState,
 } from "react";
-import type { ReactNode } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 
-import { allBlobs, deleteBlob, getBlob, saveBlob } from "./fileStore";
-import { focusMinutes, focusModes } from "./navigation";
 import {
-  ACADEMIC_STORE,
-  initial,
-  INTEGRATION_STORE,
-  readAcademic,
-  readIntegration,
-  readState,
-  STORE,
-} from "./storage";
+  addTagToDocAction,
+  createAnnotationAction,
+  createAssessmentAction,
+  createAutomationAction,
+  createCourseAction,
+  createEventAction,
+  createFolderAction,
+  createGoalAction,
+  createHabitAction,
+  createLinkDocAction,
+  createNoteAction,
+  createProjectAction,
+  createReminderAction,
+  createStudyAction,
+  createTaskAction,
+  deleteAcademicAction,
+  deleteRecordAction,
+  incrementProjectAction,
+  moveDocAction,
+  runAutomationsAction,
+  setAutomationEnabledAction,
+  setReadingPositionAction,
+  setTaskDoneAction,
+  toggleHabitAction,
+  toggleReminderAction,
+  toggleStudyAction,
+  updateGoalProgressAction,
+  updateIntegrationSettingsAction,
+  updateNoteAction,
+  updatePreferencesAction,
+} from "@/modules/planner/actions";
+import { resetUserDataAction } from "@/modules/planner/backup-actions";
+import type { ActionResult, PreferencePatch } from "@/modules/planner/schema";
+
+import { focusMinutes, focusModes } from "./navigation";
 import type {
   AcademicState,
-  BackupPayload,
   ChatCompletionResponse,
   ChatMessage,
   Doc,
@@ -33,19 +58,11 @@ import type {
   IntegrationSettings,
   ModalKind,
   Note,
-  Person,
   PlannerForm,
   Preference,
   State,
 } from "./types";
-import {
-  blobToData,
-  dataToBlob,
-  downloadBlob,
-  fmtDate,
-  makeId,
-  today,
-} from "./utils";
+import { downloadBlob, fmtDate, makeId, today } from "./utils";
 
 const defaultForm = (): PlannerForm => ({
   title: "",
@@ -79,21 +96,64 @@ const paletteColors: Record<string, readonly [string, string]> = {
   clay: ["#956b55", "#f3ebe5"],
 };
 
-function usePlannerState(initialUser: Person) {
-  const [loaded, setLoaded] = useState(false);
-  const [data, setData] = useState<State>(initial);
-  const [academic, setAcademic] = useState<AcademicState>({
-    courses: [],
-    assessments: [],
-  });
-  const [integration, setIntegration] = useState<IntegrationSettings>({
-    apiBaseUrl: "",
-    aiProvider: "openai-compatible",
-    model: "",
-    authMode: "backend",
-    syncEnabled: false,
-  });
-  const user = initialUser;
+function parsePreferencePatch(
+  key: keyof Preference,
+  value: string | number,
+): PreferencePatch | null {
+  switch (key) {
+    case "theme":
+      return value === "light" || value === "dark" || value === "system"
+        ? { theme: value }
+        : null;
+    case "density":
+      return value === "comfortable" || value === "compact"
+        ? { density: value }
+        : null;
+    case "font":
+      return typeof value === "string" ? { font: value } : null;
+    case "weekStart":
+      return value === "monday" || value === "sunday"
+        ? { weekStart: value }
+        : null;
+    case "fontSize":
+      return typeof value === "number" ? { fontSize: value } : null;
+    case "palette":
+      return value === "forest" ||
+        value === "sage" ||
+        value === "ocean" ||
+        value === "clay" ||
+        value === "custom"
+        ? { palette: value }
+        : null;
+    case "customPrimary":
+      return typeof value === "string" ? { customPrimary: value } : null;
+    case "customAccent":
+      return typeof value === "string" ? { customAccent: value } : null;
+    default:
+      return null;
+  }
+}
+
+type PlannerStateProps = {
+  initialData: State;
+  initialAcademic: AcademicState;
+  initialIntegration: IntegrationSettings;
+  accountName: string;
+};
+
+function usePlannerState({
+  initialData,
+  initialAcademic,
+  initialIntegration,
+  accountName,
+}: PlannerStateProps) {
+  const router = useRouter();
+  const loaded = true;
+  const [data, setData] = useState<State>(initialData);
+  const [academic, setAcademic] = useState<AcademicState>(initialAcademic);
+  const [integration, setIntegrationState] =
+    useState<IntegrationSettings>(initialIntegration);
+  const user = accountName;
   const [online, setOnline] = useState(true);
   const [toast, setToast] = useState("");
   const toastTimer = useRef<number | null>(null);
@@ -101,7 +161,6 @@ function usePlannerState(initialUser: Person) {
   const [modal, setModal] = useState<ModalKind>("");
   const [form, setForm] = useState<PlannerForm>(defaultForm);
   const [query, setQuery] = useState("");
-  const [fileItems, setFileItems] = useState<Record<string, Blob>>({});
   const [activeDoc, setActiveDoc] = useState<Doc | null>(null);
   const [docUrl, setDocUrl] = useState("");
   const [docPage, setDocPage] = useState(1);
@@ -152,32 +211,38 @@ function usePlannerState(initialUser: Person) {
   );
 
   useEffect(() => {
-    setData(readState());
-    setAcademic(readAcademic());
-    setIntegration(readIntegration());
-    setLoaded(true);
-  }, []);
+    setData(initialData);
+  }, [initialData]);
 
   useEffect(() => {
-    if (!loaded) {
-      return;
-    }
-    localStorage.setItem(STORE, JSON.stringify(data));
-  }, [data, loaded]);
+    setAcademic(initialAcademic);
+  }, [initialAcademic]);
 
   useEffect(() => {
-    if (!loaded) {
-      return;
-    }
-    localStorage.setItem(ACADEMIC_STORE, JSON.stringify(academic));
-  }, [academic, loaded]);
+    setIntegrationState(initialIntegration);
+  }, [initialIntegration]);
 
-  useEffect(() => {
-    if (!loaded) {
-      return;
-    }
-    localStorage.setItem(INTEGRATION_STORE, JSON.stringify(integration));
-  }, [integration, loaded]);
+  const run = <T,>(
+    promise: Promise<ActionResult<T>>,
+    options?: { success?: string; onSuccess?: (data: T) => void },
+  ) => {
+    void promise
+      .then((result) => {
+        if (!result.ok) {
+          notify(result.error);
+          router.refresh();
+          return;
+        }
+        if (options?.success) {
+          notify(options.success);
+        }
+        options?.onSuccess?.(result.data);
+      })
+      .catch(() => {
+        notify("Não foi possível salvar a alteração.");
+        router.refresh();
+      });
+  };
 
   useEffect(() => {
     const on = () => setOnline(navigator.onLine);
@@ -189,22 +254,6 @@ function usePlannerState(initialUser: Person) {
       window.removeEventListener("offline", on);
     };
   }, []);
-
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const all = await allBlobs();
-        const m: Record<string, Blob> = {};
-        all.forEach((x) => {
-          m[x.id] = x.blob;
-        });
-        setFileItems(m);
-      } catch {
-        notify("Não foi possível acessar o armazenamento local de arquivos.");
-      }
-    };
-    void load();
-  }, [notify]);
 
   useEffect(() => {
     if (!running) {
@@ -220,24 +269,17 @@ function usePlannerState(initialUser: Person) {
   useEffect(() => {
     if (focus === 0 && running) {
       setRunning(false);
-      setToast("Sessão concluída. Faça uma pausa.");
-      window.setTimeout(() => setToast(""), 3200);
-      setData((d) => ({
-        ...d,
-        reminders: [
-          {
-            id: makeId(),
-            title: "Sessão de foco concluída",
-            due: new Date().toISOString(),
-            owner: user,
-            done: false,
-            channel: "app",
-          },
-          ...d.reminders,
-        ],
-      }));
+      notify("Sessão concluída. Faça uma pausa.");
+      void createReminderAction({
+        title: "Sessão de foco concluída",
+        due: new Date().toISOString(),
+      }).then((result) => {
+        if (!result.ok) {
+          notify(result.error);
+        }
+      });
     }
-  }, [focus, running, user]);
+  }, [focus, running, notify]);
 
   useEffect(() => {
     if (!("speechSynthesis" in window)) {
@@ -253,8 +295,7 @@ function usePlannerState(initialUser: Person) {
 
   useEffect(() => {
     const due = data.reminders.filter(
-      (r) =>
-        r.owner === user && !r.done && new Date(r.due).getTime() <= Date.now(),
+      (r) => !r.done && new Date(r.due).getTime() <= Date.now(),
     );
     if (due.length) {
       notify(
@@ -270,7 +311,7 @@ function usePlannerState(initialUser: Person) {
         });
       }
     }
-  }, [user, data.reminders, notify]);
+  }, [data.reminders, notify]);
 
   useEffect(
     () => () => {
@@ -281,20 +322,17 @@ function usePlannerState(initialUser: Person) {
     [docUrl],
   );
 
-  const mine = <T extends { owner: Person }>(items: T[]) =>
-    items.filter((x) => x.owner === user);
-
-  const tasks = mine(data.tasks);
-  const projects = mine(data.projects);
-  const notes = mine(data.notes);
-  const goals = mine(data.goals);
-  const habits = mine(data.habits);
-  const studies = mine(data.studies);
-  const events = mine(data.events);
-  const docs = mine(data.docs);
-  const reminders = mine(data.reminders);
-  const annotations = mine(data.annotations);
-  const automations = mine(data.automations);
+  const tasks = data.tasks;
+  const projects = data.projects;
+  const notes = data.notes;
+  const goals = data.goals;
+  const habits = data.habits;
+  const studies = data.studies;
+  const events = data.events;
+  const docs = data.docs;
+  const reminders = data.reminders;
+  const annotations = data.annotations;
+  const automations = data.automations;
 
   const openTasks = tasks.filter((t) => !t.done);
   const doneTasks = tasks.filter((t) => t.done);
@@ -302,7 +340,7 @@ function usePlannerState(initialUser: Person) {
     ? Math.round((doneTasks.length / tasks.length) * 100)
     : 0;
 
-  const pref = data.preferences[user] ?? initial.preferences[user];
+  const pref = data.preferences;
   const theme = pref.theme || "light";
   const density = pref.density || "comfortable";
   const font = pref.font || "Inter";
@@ -310,30 +348,27 @@ function usePlannerState(initialUser: Person) {
   const updatePref = (key: keyof Preference, value: string | number) => {
     setData((d) => ({
       ...d,
-      preferences: {
-        ...d.preferences,
-        [user]: { ...d.preferences[user], [key]: value },
-      },
+      preferences: { ...d.preferences, [key]: value },
     }));
+    const parsed = parsePreferencePatch(key, value);
+    if (!parsed) {
+      return;
+    }
+    run(updatePreferencesAction(parsed));
+  };
+
+  const setIntegration: Dispatch<SetStateAction<IntegrationSettings>> = (
+    updater,
+  ) => {
+    const next = typeof updater === "function" ? updater(integration) : updater;
+    setIntegrationState(next);
+    run(updateIntegrationSettingsAction(next));
   };
 
   const notifyCopy = notify;
 
   function addReminder(text: string, due: string) {
-    setData((d) => ({
-      ...d,
-      reminders: [
-        {
-          id: makeId(),
-          title: text,
-          due,
-          owner: user,
-          done: false,
-          channel: "app",
-        },
-        ...d.reminders,
-      ],
-    }));
+    run(createReminderAction({ title: text, due }));
   }
 
   const resetForm = () => {
@@ -354,163 +389,134 @@ function usePlannerState(initialUser: Person) {
       notifyCopy("Informe um título.");
       return;
     }
-    const id = makeId();
     const tags = form.tags
       .split(",")
       .map((x) => x.trim())
       .filter(Boolean);
-    setData((d) => {
-      if (modal === "task" || modal === "inbox") {
-        return {
-          ...d,
-          tasks: [
-            {
-              id,
-              title: form.title,
-              description: form.description,
-              category: modal === "inbox" ? "Caixa de entrada" : form.category,
-              date: form.date,
-              priority: form.priority,
-              done: false,
-              owner: user,
-              project: form.project,
-              tags,
-              status: "Não iniciada",
-              estimate: Number(form.minutes) || 0,
-              actual: 0,
-            },
-            ...d.tasks,
-          ],
-        };
-      }
-      if (modal === "event") {
-        return {
-          ...d,
-          events: [
-            {
-              id,
-              title: form.title,
-              date: form.date,
-              time: form.time,
-              endTime: form.endTime,
-              kind: form.category,
-              owner: user,
-              description: form.description,
-              allDay: false,
-              location: form.location,
-              tags,
-            },
-            ...d.events,
-          ],
-        };
-      }
-      if (modal === "project") {
-        return {
-          ...d,
-          projects: [
-            {
-              id,
-              name: form.title,
-              description: form.description,
-              color: "#78977d",
-              progress: 0,
-              status: "Em andamento",
-              owner: user,
-              deadline: form.date,
-            },
-            ...d.projects,
-          ],
-        };
-      }
-      if (modal === "note") {
-        return {
-          ...d,
-          notes: [
-            {
-              id,
-              title: form.title,
-              body: form.description,
-              tag: form.tag,
-              updated: "Agora",
-              owner: user,
-              notebook: form.notebook,
-            },
-            ...d.notes,
-          ],
-        };
-      }
-      if (modal === "goal") {
-        return {
-          ...d,
-          goals: [
-            {
-              id,
-              title: form.title,
-              why: form.description,
-              progress: 0,
-              target: form.target || "A definir",
-              owner: user,
-            },
-            ...d.goals,
-          ],
-        };
-      }
-      if (modal === "habit") {
-        return {
-          ...d,
-          habits: [
-            {
-              id,
-              name: form.title,
-              frequency: form.category,
-              streak: 0,
-              checked: false,
-              owner: user,
-              target: 1,
-              unit: "vez",
-            },
-            ...d.habits,
-          ],
-        };
-      }
-      if (modal === "study") {
-        return {
-          ...d,
-          studies: [
-            {
-              id,
-              title: form.title,
-              subject: form.subject || form.category,
-              kind: form.category,
-              date: form.date,
-              minutes: Number(form.minutes) || 45,
-              done: false,
-              owner: user,
-            },
-            ...d.studies,
-          ],
-        };
-      }
-      if (modal === "reminder") {
-        return {
-          ...d,
-          reminders: [
-            {
-              id,
-              title: form.title,
-              due: `${form.date}T${form.time}`,
-              owner: user,
-              done: false,
-              channel: "app",
-            },
-            ...d.reminders,
-          ],
-        };
-      }
-      return d;
-    });
     setModal("");
-    notifyCopy("Registro salvo.");
+
+    if (modal === "task" || modal === "inbox") {
+      const priority = (["Alta", "Média", "Baixa"] as const).find(
+        (value) => value === form.priority,
+      );
+      if (!priority) {
+        notifyCopy("Prioridade inválida.");
+        return;
+      }
+      run(
+        createTaskAction({
+          title: form.title,
+          description: form.description,
+          category: modal === "inbox" ? "Caixa de entrada" : form.category,
+          date: form.date,
+          priority,
+          project: form.project,
+          tags,
+          estimate: Number(form.minutes) || 0,
+        }),
+        { success: "Registro salvo." },
+      );
+      return;
+    }
+
+    if (modal === "event") {
+      run(
+        createEventAction({
+          title: form.title,
+          date: form.date,
+          time: form.time,
+          endTime: form.endTime,
+          kind: form.category,
+          description: form.description,
+          location: form.location,
+          tags,
+        }),
+        { success: "Registro salvo." },
+      );
+      return;
+    }
+
+    if (modal === "project") {
+      run(
+        createProjectAction({
+          name: form.title,
+          description: form.description,
+          deadline: form.date,
+        }),
+        { success: "Registro salvo." },
+      );
+      return;
+    }
+
+    if (modal === "note") {
+      run(
+        createNoteAction({
+          title: form.title,
+          body: form.description,
+          tag: form.tag,
+          notebook: form.notebook,
+        }),
+        { success: "Registro salvo." },
+      );
+      return;
+    }
+
+    if (modal === "goal") {
+      run(
+        createGoalAction({
+          title: form.title,
+          why: form.description,
+          target: form.target || "A definir",
+        }),
+        { success: "Registro salvo." },
+      );
+      return;
+    }
+
+    if (modal === "habit") {
+      const frequency = (
+        ["Diário", "Dias úteis", "Semanal", "Personalizada"] as const
+      ).find((value) => value === form.category);
+      if (!frequency) {
+        notifyCopy("Frequência inválida.");
+        return;
+      }
+      run(
+        createHabitAction({
+          name: form.title,
+          frequency,
+        }),
+        { success: "Registro salvo." },
+      );
+      return;
+    }
+
+    if (modal === "study") {
+      run(
+        createStudyAction({
+          title: form.title,
+          subject: form.subject || form.category,
+          kind: form.category,
+          date: form.date,
+          minutes: Number(form.minutes) || 45,
+        }),
+        { success: "Registro salvo." },
+      );
+      return;
+    }
+
+    if (modal === "reminder") {
+      const due = new Date(`${form.date}T${form.time}`);
+      run(
+        createReminderAction({
+          title: form.title,
+          due: Number.isNaN(due.getTime())
+            ? new Date().toISOString()
+            : due.toISOString(),
+        }),
+        { success: "Registro salvo." },
+      );
+    }
   };
 
   const saveModalRecord = () => {
@@ -519,26 +525,10 @@ function usePlannerState(initialUser: Person) {
         notifyCopy("Informe uma URL válida começando com http.");
         return;
       }
-      setData((d) => ({
-        ...d,
-        docs: [
-          {
-            id: makeId(),
-            name: form.title,
-            type: "LINK",
-            size: 0,
-            added: new Date().toISOString(),
-            owner: user,
-            tags: [],
-            folder: "Geral",
-            source: "link",
-            url: form.description,
-          },
-          ...d.docs,
-        ],
-      }));
       setModal("");
-      notifyCopy("Link adicionado.");
+      run(createLinkDocAction({ title: form.title, url: form.description }), {
+        success: "Link adicionado.",
+      });
       return;
     }
     createRecord();
@@ -548,142 +538,74 @@ function usePlannerState(initialUser: Person) {
     if (!window.confirm("Excluir este registro?")) {
       return;
     }
-    setData((d) => ({
-      ...d,
-      [key]: (d[key] as unknown as Array<{ id: string }>).filter(
-        (x) => x.id !== id,
-      ),
-    }));
-    if (key === "docs") {
-      void deleteBlob(id);
-    }
-    notifyCopy("Registro excluído.");
+    run(deleteRecordAction(key, id), { success: "Registro excluído." });
   };
 
   const toggleTask = (id: string) => {
-    setData((d) => ({
-      ...d,
-      tasks: d.tasks.map((t) =>
-        t.id === id
-          ? {
-              ...t,
-              done: !t.done,
-              status: t.done ? "Não iniciada" : "Concluída",
-            }
-          : t,
-      ),
-    }));
+    const task = tasks.find((item) => item.id === id);
+    if (!task) {
+      return;
+    }
+    run(setTaskDoneAction(id, !task.done));
   };
 
   const toggleHabit = (id: string) => {
-    setData((d) => ({
-      ...d,
-      habits: d.habits.map((h) =>
-        h.id === id
-          ? {
-              ...h,
-              checked: !h.checked,
-              streak: h.checked ? Math.max(0, h.streak - 1) : h.streak + 1,
-            }
-          : h,
-      ),
-    }));
+    run(toggleHabitAction(id));
   };
 
   const incrementProject = (id: string) => {
-    setData((d) => ({
-      ...d,
-      projects: d.projects.map((x) =>
-        x.id === id ? { ...x, progress: Math.min(100, x.progress + 5) } : x,
-      ),
-    }));
+    run(incrementProjectAction(id));
   };
 
   const updateGoalProgress = (id: string, progress: number) => {
-    setData((d) => ({
-      ...d,
-      goals: d.goals.map((x) => (x.id === id ? { ...x, progress } : x)),
-    }));
+    run(updateGoalProgressAction(id, progress));
   };
 
   const toggleStudy = (id: string) => {
-    setData((d) => ({
-      ...d,
-      studies: d.studies.map((x) =>
-        x.id === id ? { ...x, done: !x.done } : x,
-      ),
-    }));
+    run(toggleStudyAction(id));
   };
 
   const toggleReminder = (id: string) => {
-    setData((d) => ({
-      ...d,
-      reminders: d.reminders.map((x) =>
-        x.id === id ? { ...x, done: !x.done } : x,
-      ),
-    }));
+    run(toggleReminderAction(id));
   };
 
   const setAutomationEnabled = (id: string, enabled: boolean) => {
-    setData((d) => ({
-      ...d,
-      automations: d.automations.map((x) =>
-        x.id === id ? { ...x, enabled } : x,
-      ),
-    }));
+    run(setAutomationEnabledAction(id, enabled));
   };
 
   const addAutomation = () => {
     if (!automationName.trim()) {
       return;
     }
-    setData((d) => ({
-      ...d,
-      automations: [
-        {
-          id: makeId(),
-          name: automationName,
-          trigger: "task-due",
-          action: "notify",
-          enabled: true,
-          owner: user,
-        },
-        ...d.automations,
-      ],
-    }));
-    setAutomationName("");
-    notifyCopy("Regra criada.");
+    run(createAutomationAction({ name: automationName }), {
+      success: "Regra criada.",
+      onSuccess: () => setAutomationName(""),
+    });
   };
 
   const runAutomations = () => {
-    let made = 0;
-    for (const a of automations.filter((x) => x.enabled)) {
-      if (a.trigger === "task-due" && a.action === "notify") {
-        const due = openTasks.filter((t) => t.date === today());
-        if (due.length) {
-          addReminder(
-            `${a.name}: ${due.length} tarefa(s) vencem hoje`,
-            new Date().toISOString(),
-          );
-          made++;
-        }
-      }
-    }
-    notifyCopy(
-      made
-        ? `${made} automação(ões) executada(s).`
-        : "Nenhuma condição atendida.",
-    );
+    run(runAutomationsAction(), {
+      onSuccess: (made) => {
+        notifyCopy(
+          made
+            ? `${made} automação(ões) executada(s).`
+            : "Nenhuma condição atendida.",
+        );
+      },
+    });
   };
 
   const updateNote = (note: Note) => {
-    setData((d) => ({
-      ...d,
-      notes: d.notes.map((n) =>
-        n.id === note.id ? { ...note, updated: "Agora" } : n,
-      ),
-    }));
-    notifyCopy("Nota atualizada.");
+    run(
+      updateNoteAction({
+        id: note.id,
+        title: note.title,
+        body: note.body,
+        tag: note.tag,
+        notebook: note.notebook,
+      }),
+      { success: "Nota atualizada." },
+    );
   };
 
   const addFolder = (name: string) => {
@@ -691,12 +613,7 @@ function usePlannerState(initialUser: Person) {
     if (!trimmed) {
       return;
     }
-    setData((d) => ({
-      ...d,
-      folders: d.folders.includes(trimmed)
-        ? d.folders
-        : [...d.folders, trimmed],
-    }));
+    run(createFolderAction(trimmed));
   };
 
   const addTagToDoc = (docId: string, tag: string) => {
@@ -704,12 +621,7 @@ function usePlannerState(initialUser: Person) {
     if (!trimmed) {
       return;
     }
-    setData((d) => ({
-      ...d,
-      docs: d.docs.map((f) =>
-        f.id === docId ? { ...f, tags: [...f.tags, trimmed] } : f,
-      ),
-    }));
+    run(addTagToDocAction(docId, trimmed));
   };
 
   const moveDoc = (docId: string, folder: string) => {
@@ -717,44 +629,37 @@ function usePlannerState(initialUser: Person) {
     if (!trimmed) {
       return;
     }
-    setData((d) => ({
-      ...d,
-      folders: d.folders.includes(trimmed)
-        ? d.folders
-        : [...d.folders, trimmed],
-      docs: d.docs.map((f) => (f.id === docId ? { ...f, folder: trimmed } : f)),
-    }));
+    run(moveDocAction(docId, trimmed));
   };
 
   const addFiles = async (files: FileList | null) => {
     if (!files?.length) {
       return;
     }
-    let count = 0;
-    for (const f of Array.from(files)) {
-      const id = makeId();
-      await saveBlob(id, f);
-      setFileItems((x) => ({ ...x, [id]: f }));
-      setData((d) => ({
-        ...d,
-        docs: [
-          {
-            id,
-            name: f.name,
-            type: f.type || f.name.split(".").pop()?.toUpperCase() || "Arquivo",
-            size: f.size,
-            added: new Date().toISOString(),
-            owner: user,
-            tags: [],
-            folder: "Geral",
-            source: "file",
-          },
-          ...d.docs,
-        ],
-      }));
-      count++;
+    const formData = new FormData();
+    for (const file of Array.from(files)) {
+      formData.append("files", file);
     }
-    notifyCopy(`${count} arquivo(s) armazenado(s) neste navegador.`);
+    try {
+      const response = await fetch("/api/files", {
+        method: "POST",
+        body: formData,
+      });
+      const result = (await response.json()) as {
+        ok?: boolean;
+        count?: number;
+        error?: string;
+      };
+      if (!response.ok || !result.ok) {
+        notifyCopy(result.error ?? "Não foi possível enviar os arquivos.");
+        return;
+      }
+      notifyCopy(`${result.count ?? 0} arquivo(s) armazenado(s) no servidor.`);
+      router.refresh();
+    } catch {
+      notifyCopy("Não foi possível enviar os arquivos.");
+      router.refresh();
+    }
   };
 
   const openDocument = async (doc: Doc) => {
@@ -767,11 +672,12 @@ function usePlannerState(initialUser: Person) {
       }
       return;
     }
-    let blob: Blob | undefined = fileItems[doc.id];
-    if (!blob) {
-      blob = await getBlob(doc.id);
-    }
-    if (blob) {
+    try {
+      const response = await fetch(`/api/files/${doc.id}`);
+      if (!response.ok) {
+        throw new Error("Arquivo não disponível.");
+      }
+      const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       setDocUrl((old) => {
         if (old) {
@@ -779,39 +685,23 @@ function usePlannerState(initialUser: Person) {
         }
         return url;
       });
-    } else {
-      notifyCopy("O arquivo não está disponível neste navegador.");
+    } catch {
+      notifyCopy("Não foi possível abrir o arquivo.");
     }
   };
 
   const setReadingPosition = (docId: string, page: number) => {
-    setData((d) => ({
-      ...d,
-      readingPositions: { ...d.readingPositions, [docId]: page },
-    }));
+    run(setReadingPositionAction(docId, page));
   };
 
   const saveComment = () => {
     if (!activeDoc || !docComment.trim()) {
       return;
     }
-    setData((d) => ({
-      ...d,
-      annotations: [
-        {
-          id: makeId(),
-          docId: activeDoc.id,
-          page: docPage,
-          text: docComment,
-          created: new Date().toISOString(),
-          owner: user,
-          kind: "comment",
-        },
-        ...d.annotations,
-      ],
-    }));
-    setDocComment("");
-    notifyCopy("Comentário salvo no Planner.");
+    run(createAnnotationAction(activeDoc.id, docPage, docComment), {
+      success: "Comentário salvo no Planner.",
+      onSuccess: () => setDocComment(""),
+    });
   };
 
   const startSpeech = (text: string) => {
@@ -849,55 +739,44 @@ function usePlannerState(initialUser: Person) {
   };
 
   const exportBackup = async () => {
-    const blobs = await allBlobs();
-    const encoded = await Promise.all(
-      blobs.map(async (x) => ({
-        id: x.id,
-        data: await blobToData(x.blob),
-        type: x.blob.type,
-      })),
-    );
-    const payload = {
-      format: "personal-life-planner-backup",
-      version: 3,
-      exportedAt: new Date().toISOString(),
-      state: data,
-      files: encoded,
-    };
-    downloadBlob(
-      new Blob([JSON.stringify(payload, null, 2)], {
-        type: "application/json",
-      }),
-      `personal-life-planner-backup-${today()}.json`,
-    );
-    notifyCopy("Backup exportado.");
+    try {
+      const response = await fetch("/api/backup");
+      if (!response.ok) {
+        throw new Error("Falha ao exportar backup.");
+      }
+      const blob = await response.blob();
+      downloadBlob(blob, `personal-life-planner-backup-${today()}.json`);
+      notifyCopy("Backup exportado.");
+    } catch {
+      notifyCopy("Não foi possível exportar o backup.");
+    }
   };
 
   const importBackup = async (file: File) => {
     try {
       const parsed: unknown = JSON.parse(await file.text());
-      const v = parsed as BackupPayload;
-      if (v.format !== "personal-life-planner-backup" || !v.state) {
-        throw new Error("Formato inválido");
+      const response = await fetch("/api/backup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed),
+      });
+      const result = (await response.json()) as {
+        ok?: boolean;
+        error?: string;
+      };
+      if (!response.ok || !result.ok) {
+        notifyCopy(result.error ?? "Não foi possível importar esse backup.");
+        return;
       }
-      setData({ ...initial, ...v.state });
-      const added: Record<string, Blob> = {};
-      for (const f of v.files || []) {
-        const blob = dataToBlob(f.data, f.type);
-        await saveBlob(f.id, blob);
-        added[f.id] = blob;
-      }
-      setFileItems((old) => ({ ...old, ...added }));
       notifyCopy("Backup importado.");
+      router.refresh();
     } catch {
       notifyCopy("Não foi possível importar esse backup.");
     }
   };
 
   const resetData = () => {
-    localStorage.removeItem(STORE);
-    setData(initial);
-    notifyCopy("Dados locais reiniciados.");
+    run(resetUserDataAction(), { success: "Dados da conta apagados." });
   };
 
   const sendLocalAssistant = () => {
@@ -944,21 +823,7 @@ function usePlannerState(initialUser: Person) {
       notifyCopy("Informe o nome da disciplina.");
       return false;
     }
-    setAcademic((a) => ({
-      ...a,
-      courses: [
-        ...a.courses,
-        {
-          id: makeId(),
-          name: name.trim(),
-          code: "",
-          teacher: "",
-          period: "",
-          owner: user,
-        },
-      ],
-    }));
-    notifyCopy("Disciplina adicionada.");
+    run(createCourseAction(name), { success: "Disciplina adicionada." });
     return true;
   };
 
@@ -974,23 +839,23 @@ function usePlannerState(initialUser: Person) {
       notifyCopy("Informe o título e a disciplina.");
       return false;
     }
-    setAcademic((a) => ({
-      ...a,
-      assessments: [
-        ...a.assessments,
-        {
-          id: makeId(),
-          title: input.title.trim(),
-          courseId: input.courseId,
-          date: input.date,
-          kind: input.kind,
-          weight: input.weight,
-          grade: input.grade,
-          owner: user,
-        },
-      ],
-    }));
-    notifyCopy("Avaliação cadastrada.");
+    const kind = (
+      [
+        "Prova",
+        "Trabalho",
+        "Seminário",
+        "Lista",
+        "Projeto",
+        "Recuperação",
+      ] as const
+    ).find((value) => value === input.kind);
+    if (!kind) {
+      notifyCopy("Tipo de avaliação inválido.");
+      return false;
+    }
+    run(createAssessmentAction({ ...input, kind }), {
+      success: "Avaliação cadastrada.",
+    });
     return true;
   };
 
@@ -998,15 +863,7 @@ function usePlannerState(initialUser: Person) {
     collection: "courses" | "assessments",
     id: string,
   ) => {
-    setAcademic((a) => {
-      if (collection === "courses") {
-        return { ...a, courses: a.courses.filter((x) => x.id !== id) };
-      }
-      return {
-        ...a,
-        assessments: a.assessments.filter((x) => x.id !== id),
-      };
-    });
+    run(deleteAcademicAction(collection, id));
   };
 
   const sendConfiguredAI = async () => {
@@ -1087,9 +944,7 @@ function usePlannerState(initialUser: Person) {
   const value = {
     loaded,
     data,
-    setData,
     academic,
-    setAcademic,
     integration,
     setIntegration,
     user,
@@ -1104,7 +959,6 @@ function usePlannerState(initialUser: Person) {
     saveModalRecord,
     query,
     setQuery,
-    fileItems,
     activeDoc,
     docUrl,
     docPage,
@@ -1201,12 +1055,17 @@ const PlannerContext = createContext<PlannerContextValue | null>(null);
 
 export function PlannerProvider({
   children,
-  initialUser,
-}: {
-  children: ReactNode;
-  initialUser: Person;
-}) {
-  const value = usePlannerState(initialUser);
+  initialData,
+  initialAcademic,
+  initialIntegration,
+  accountName,
+}: PlannerStateProps & { children: ReactNode }) {
+  const value = usePlannerState({
+    initialData,
+    initialAcademic,
+    initialIntegration,
+    accountName,
+  });
   return (
     <PlannerContext.Provider value={value}>{children}</PlannerContext.Provider>
   );

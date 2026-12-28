@@ -6,6 +6,6 @@ export const proxy = NextAuth(authConfig).auth;
 
 export const config = {
   matcher: [
-    "/((?!api/auth|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|.*\\..*).*)",
+    "/((?!api/auth|api/files|api/backup|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|.*\\..*).*)",
   ],
 };

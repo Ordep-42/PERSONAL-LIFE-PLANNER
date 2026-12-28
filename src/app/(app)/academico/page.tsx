@@ -18,8 +18,7 @@ import { usePlanner } from "@/modules/core/planner-context";
 import { fmtDate, today } from "@/modules/core/utils";
 
 export default function AcademicsPage() {
-  const { academic, user, addCourse, addAssessment, removeAcademic } =
-    usePlanner();
+  const { academic, addCourse, addAssessment, removeAcademic } = usePlanner();
   const [courseTitle, setCourseTitle] = useState("");
   const [assessmentTitle, setAssessmentTitle] = useState("");
   const [assessmentCourse, setAssessmentCourse] = useState("");
@@ -29,8 +28,8 @@ export default function AcademicsPage() {
   const [assessmentGrade, setAssessmentGrade] = useState("");
   const item = findNavItem("/academico");
 
-  const courses = academic.courses.filter((c) => c.owner === user);
-  const assessments = academic.assessments.filter((a) => a.owner === user);
+  const courses = academic.courses;
+  const assessments = academic.assessments;
   const courseName = (id: string) =>
     academic.courses.find((c) => c.id === id)?.name || "Disciplina removida";
 

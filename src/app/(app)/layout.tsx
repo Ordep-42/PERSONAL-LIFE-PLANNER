@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { auth } from "@/auth";
 import { AppShell } from "@/components/app-shell";
 import { PlannerProvider } from "@/modules/core/planner-context";
-import type { Person } from "@/modules/core/types";
+import { getPlannerSnapshot } from "@/modules/planner/queries";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const session = await auth();
@@ -13,13 +13,17 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     redirect("/login");
   }
 
-  // Ponte temporária até a Fase 3 substituir o estado local (owner) pelo userId do banco.
-  const legacyUser: Person =
-    session.user.name === "Pedro" ? "Pedro" : "Larissa";
+  const snapshot = await getPlannerSnapshot(session.user.id);
+  const accountName = session.user.name ?? session.user.email ?? "Você";
 
   return (
     <SessionProvider session={session}>
-      <PlannerProvider initialUser={legacyUser}>
+      <PlannerProvider
+        initialData={snapshot.data}
+        initialAcademic={snapshot.academic}
+        initialIntegration={snapshot.integration}
+        accountName={accountName}
+      >
         <AppShell>{children}</AppShell>
       </PlannerProvider>
     </SessionProvider>

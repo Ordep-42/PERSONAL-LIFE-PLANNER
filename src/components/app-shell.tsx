@@ -276,7 +276,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--app-border)] px-4 py-4 text-[10px] font-semibold tracking-[0.12em] text-[var(--app-muted)] sm:px-6 lg:px-8">
           <span>PERSONAL LIFE PLANNER · V3.0</span>
-          <span>Dados locais neste dispositivo</span>
+          <span>Dados salvos no PostgreSQL</span>
         </footer>
       </div>
 
