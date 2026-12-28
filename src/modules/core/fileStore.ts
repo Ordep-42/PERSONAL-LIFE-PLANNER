@@ -1,14 +1,8 @@
-/**
- * Armazenamento binário local da V3.
- *
- * Mantém exatamente o banco e o object store já utilizados pela V3 para não
- * perder os arquivos existentes no navegador. Esta camada é independente da UI.
- */
 const DATABASE_NAME = "personal-life-planner-files";
 const DATABASE_VERSION = 1;
 const STORE_NAME = "files";
 
-interface StoredFile {
+export interface StoredFile {
   id: string;
   blob: Blob;
 }
@@ -67,6 +61,7 @@ export async function saveBlob(id: string, blob: Blob): Promise<void> {
     store.put({ id, blob } satisfies StoredFile),
   );
 }
+
 export async function getBlob(id: string): Promise<Blob | undefined> {
   const record = await withStore<StoredFile | undefined>(
     "readonly",
@@ -74,9 +69,11 @@ export async function getBlob(id: string): Promise<Blob | undefined> {
   );
   return record?.blob;
 }
+
 export async function deleteBlob(id: string): Promise<void> {
   await withStore<undefined>("readwrite", (store) => store.delete(id));
 }
+
 export async function allBlobs(): Promise<StoredFile[]> {
   return withStore<StoredFile[]>(
     "readonly",

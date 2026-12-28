@@ -53,7 +53,7 @@ O diretório `.devcontainer/` configura um ambiente isolado com **Node.js 22**, 
 - **Na primeira inicialização**: o `postCreateCommand` executa `bun install --frozen-lockfile` automaticamente no volume do container.
 - **Servidor de desenvolvimento**: rode `bun run dev` (porta `3000`, encaminhada automaticamente).
 - **Preview do build**: rode `bun run preview` (porta `4173`, encaminhada automaticamente).
-- **Observação**: o `compose.yaml` da raiz continua destinado ao build de produção servido via Nginx na porta `8080`.
+- **Observação**: o `compose.yaml` da raiz continua destinado ao build de produção servido pelo servidor standalone do Next.js com Bun na porta `8080`.
 
 ## Validar
 
