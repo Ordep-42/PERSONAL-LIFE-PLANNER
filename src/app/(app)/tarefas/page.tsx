@@ -1,106 +1,136 @@
-"use client";
+import Link from "next/link";
 
-import { useState } from "react";
-
-import {
-  cx,
-  Empty,
-  PageHeading,
-  PanelTitle,
-  surfaceClass,
-  TaskRow,
-} from "@/components/app/primitives";
+import { EmptyState } from "@/components/app/empty-state";
+import { PageHeading } from "@/components/app/page-heading";
+import { TaskDialog } from "@/components/app/task-dialog";
+import { TaskItem } from "@/components/app/task-item";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { requireUserId } from "@/modules/auth/session";
 import { findNavItem } from "@/modules/core/navigation";
-import { usePlanner } from "@/modules/core/planner-context";
+import { getTasksForUser } from "@/modules/planner/queries";
 
-export default function TasksPage() {
-  const { tasks, openTasks, doneTasks, query, openCreate, toggleTask, remove } =
-    usePlanner();
-  const [taskView, setTaskView] = useState("Todas");
+type TaskFilter = "todas" | "pendentes" | "concluidas";
+
+const FILTERS: ReadonlyArray<{ value: TaskFilter; label: string }> = [
+  { value: "todas", label: "Todas" },
+  { value: "pendentes", label: "Pendentes" },
+  { value: "concluidas", label: "Concluídas" },
+];
+
+const PRIORITY_RANK: Record<string, number> = {
+  Alta: 0,
+  Média: 1,
+  Baixa: 2,
+};
+
+export default async function TasksPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const { status } = await searchParams;
+  const filter: TaskFilter =
+    status === "pendentes" || status === "concluidas" ? status : "todas";
+
+  const userId = await requireUserId();
+  const { tasks, projects } = await getTasksForUser(userId);
   const item = findNavItem("/tarefas");
-
-  const matches = (text: string) =>
-    !query || text.toLocaleLowerCase().includes(query.toLocaleLowerCase());
-
-  const visibleTasks = tasks.filter(
-    (t) =>
-      (taskView === "Todas" ||
-        (taskView === "Pendentes" && !t.done) ||
-        (taskView === "Concluídas" && t.done)) &&
-      matches(`${t.title} ${t.description} ${t.category} ${t.tags.join(" ")}`),
+  const openCount = tasks.filter((task) => !task.done).length;
+  const doneCount = tasks.length - openCount;
+  const sortedTasks = [...tasks].sort(
+    (a, b) =>
+      (PRIORITY_RANK[a.priority] ?? 3) - (PRIORITY_RANK[b.priority] ?? 3) ||
+      a.date.localeCompare(b.date),
   );
+  const visible = sortedTasks.filter((task) => {
+    if (filter === "pendentes") {
+      return !task.done;
+    }
+    if (filter === "concluidas") {
+      return task.done;
+    }
+    return true;
+  });
 
   return (
     <div>
       <PageHeading
         title={item.label}
         description={item.description}
-        actionLabel={item.addLabel}
-        onAction={() => openCreate("task")}
+        action={<TaskDialog projects={projects} />}
       />
-      <section className={`${surfaceClass} p-5 sm:p-6`}>
-        <PanelTitle
-          title="Todas as tarefas"
-          sub={`${openTasks.length} pendentes · ${doneTasks.length} concluídas`}
-        />
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-full border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-1">
-            {["Todas", "Pendentes", "Concluídas"].map((view) => (
-              <button
-                key={view}
-                type="button"
-                className={cx(
-                  "rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
-                  taskView === view
-                    ? "bg-[var(--app-surface)] text-[var(--app-primary)] shadow-sm"
-                    : "text-[var(--app-muted)] hover:text-[var(--app-text)]",
-                )}
-                onClick={() => setTaskView(view)}
-              >
-                {view}
-              </button>
-            ))}
+      <Card>
+        <CardContent className="p-5 sm:p-6">
+          <div className="mb-4">
+            <h3 className="text-base font-bold tracking-tight text-foreground">
+              Todas as tarefas
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {openCount} pendentes · {doneCount} concluídas
+            </p>
           </div>
-          <span className="text-xs font-medium text-[var(--app-muted)]">
-            {visibleTasks.length} registros
-          </span>
-        </div>
-
-        {visibleTasks.map((t) => (
-          <div
-            key={t.id}
-            className="border-b border-[var(--app-border)] pb-2 last:border-b-0"
-          >
-            <TaskRow
-              task={t}
-              toggle={() => toggleTask(t.id)}
-              remove={() => remove("tasks", t.id)}
-            />
-            <div className="flex flex-wrap items-center gap-2 pt-1 pl-9 text-[11px] text-[var(--app-muted)]">
-              <span>{t.status}</span>
-              <span>·</span>
-              <span>Estimativa: {t.estimate || "—"} min</span>
-              {t.project ? (
-                <>
-                  <span>·</span>
-                  <span>Projeto: {t.project}</span>
-                </>
-              ) : null}
-              {t.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-full bg-[var(--app-surface-muted)] px-2 py-0.5 text-[var(--app-primary)]"
-                >
-                  #{tag}
-                </span>
-              ))}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex rounded-full border border-border bg-muted p-1">
+              {FILTERS.map((option) => {
+                const active = filter === option.value;
+                const href =
+                  option.value === "todas"
+                    ? "/tarefas"
+                    : `/tarefas?status=${option.value}`;
+                return (
+                  <Button
+                    key={option.value}
+                    asChild
+                    size="sm"
+                    variant={active ? "secondary" : "ghost"}
+                    className="rounded-full"
+                  >
+                    <Link
+                      href={href}
+                      aria-current={active ? "page" : undefined}
+                    >
+                      {option.label}
+                    </Link>
+                  </Button>
+                );
+              })}
             </div>
+            <span className="text-xs font-medium text-muted-foreground">
+              {visible.length} registros
+            </span>
           </div>
-        ))}
-        {visibleTasks.length === 0 ? (
-          <Empty text="Nenhuma tarefa encontrada." />
-        ) : null}
-      </section>
+
+          {visible.map((task) => (
+            <div
+              key={task.id}
+              className="border-b border-border last:border-b-0"
+            >
+              <TaskItem task={task} showProject showBorder={false} />
+              <div className="flex flex-wrap items-center gap-2 pb-3 pl-9 text-[11px] text-muted-foreground">
+                <span>{task.status}</span>
+                <span>·</span>
+                <span>Estimativa: {task.estimate || "—"} min</span>
+                {task.project ? (
+                  <>
+                    <span>·</span>
+                    <span>Projeto: {task.project}</span>
+                  </>
+                ) : null}
+                {task.tags.map((tag) => (
+                  <Badge key={tag} variant="outline">
+                    #{tag}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          ))}
+          {visible.length === 0 ? (
+            <EmptyState text="Nenhuma tarefa encontrada." />
+          ) : null}
+        </CardContent>
+      </Card>
     </div>
   );
 }
