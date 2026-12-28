@@ -310,3 +310,11 @@ export const backupSchema = z.object({
 });
 
 export type BackupData = z.infer<typeof backupSchema>;
+
+export type SearchResult = {
+  id: string;
+  type: string;
+  title: string;
+  detail: string;
+  href: string;
+};
