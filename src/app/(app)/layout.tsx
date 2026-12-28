@@ -1,11 +1,11 @@
-import { SessionProvider } from "next-auth/react";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { auth } from "@/auth";
 import { AppShell } from "@/components/app-shell";
-import { PlannerProvider } from "@/modules/core/planner-context";
-import { getPlannerSnapshot } from "@/modules/planner/queries";
+import { AppearanceSync } from "@/components/app/appearance-sync";
+import { Toaster } from "@/components/ui/sonner";
+import { getShellData } from "@/modules/planner/queries";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const session = await auth();
@@ -13,19 +13,29 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     redirect("/login");
   }
 
-  const snapshot = await getPlannerSnapshot(session.user.id);
+  const shell = await getShellData(session.user.id);
   const accountName = session.user.name ?? session.user.email ?? "Você";
+  const accountEmail = session.user.email ?? "";
+  const theme = shell.preferences.theme;
 
   return (
-    <SessionProvider session={session}>
-      <PlannerProvider
-        initialData={snapshot.data}
-        initialAcademic={snapshot.academic}
-        initialIntegration={snapshot.integration}
+    <>
+      <AppearanceSync preferences={shell.preferences} />
+      <AppShell
         accountName={accountName}
+        accountEmail={accountEmail}
+        openTasks={shell.openTasks}
+        pendingReminders={shell.pendingReminders}
       >
-        <AppShell>{children}</AppShell>
-      </PlannerProvider>
-    </SessionProvider>
+        {children}
+      </AppShell>
+      <Toaster
+        position="bottom-right"
+        richColors
+        theme={
+          theme === "dark" ? "dark" : theme === "system" ? "system" : "light"
+        }
+      />
+    </>
   );
 }
