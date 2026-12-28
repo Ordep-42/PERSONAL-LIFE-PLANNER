@@ -35,7 +35,7 @@ export default function GoalsPage() {
               key={g.id}
               className="flex flex-wrap items-center gap-4 rounded-2xl border border-[var(--app-border)] p-4"
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--app-accent)] text-[var(--app-primary)]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--app-accent)] text-[var(--app-primary-text)]">
                 <Target size={18} />
               </div>
               <div className="min-w-48 flex-1">

@@ -52,7 +52,7 @@ export default function TasksPage() {
                 className={cx(
                   "rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
                   taskView === view
-                    ? "bg-[var(--app-surface)] text-[var(--app-primary)] shadow-sm"
+                    ? "bg-[var(--app-surface)] text-[var(--app-primary-text)] shadow-sm"
                     : "text-[var(--app-muted)] hover:text-[var(--app-text)]",
                 )}
                 onClick={() => setTaskView(view)}
@@ -89,7 +89,7 @@ export default function TasksPage() {
               {t.tags.map((tag) => (
                 <span
                   key={tag}
-                  className="rounded-full bg-[var(--app-surface-muted)] px-2 py-0.5 text-[var(--app-primary)]"
+                  className="rounded-full bg-[var(--app-surface-muted)] px-2 py-0.5 text-[var(--app-primary-text)]"
                 >
                   #{tag}
                 </span>

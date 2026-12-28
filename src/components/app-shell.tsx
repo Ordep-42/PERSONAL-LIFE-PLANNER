@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
 import { CreateModal } from "@/components/create-modal";
@@ -40,15 +40,41 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pendingReminders = reminders.filter((r) => !r.done).length;
   const searchResults = usePlannerSearch(query);
 
+  const palette = pref.palette || "forest";
+  const isCustomPalette = palette === "custom";
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute("data-theme", theme);
+    root.setAttribute("data-palette", palette);
+    if (isCustomPalette) {
+      root.style.setProperty(
+        "--app-palette-primary",
+        pref.customPrimary || "#31563c",
+      );
+      root.style.setProperty(
+        "--app-palette-accent",
+        pref.customAccent || "#e9f1e9",
+      );
+    } else {
+      root.style.removeProperty("--app-palette-primary");
+      root.style.removeProperty("--app-palette-accent");
+    }
+  }, [theme, palette, isCustomPalette, pref.customPrimary, pref.customAccent]);
+
   const style = useMemo(
     () =>
       ({
         fontFamily: font,
         fontSize: `${pref.fontSize ?? 14}px`,
-        "--app-primary": pref.customPrimary || "#31563c",
-        "--app-accent": pref.customAccent || "#e9f1e9",
+        ...(isCustomPalette
+          ? {
+              "--app-palette-primary": pref.customPrimary || "#31563c",
+              "--app-palette-accent": pref.customAccent || "#e9f1e9",
+            }
+          : {}),
       }) as CSSProperties,
-    [font, pref.fontSize, pref.customPrimary, pref.customAccent],
+    [font, pref.fontSize, isCustomPalette, pref.customPrimary, pref.customAccent],
   );
 
   const sidebar = (
@@ -115,7 +141,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     className={cx(
                       "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition",
                       selected
-                        ? "bg-[var(--app-accent)] font-semibold text-[var(--app-primary)]"
+                        ? "bg-[var(--app-accent)] font-semibold text-[var(--app-primary-text)]"
                         : "text-[var(--app-muted)] hover:bg-[var(--app-surface-muted)] hover:text-[var(--app-text)]",
                     )}
                   >
@@ -138,7 +164,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div className="mt-5 space-y-3 border-t border-[var(--app-border)] pt-4">
         <div className="rounded-2xl bg-[var(--app-surface-muted)] p-3 text-xs text-[var(--app-muted)]">
-          <div className="flex items-center gap-2 text-[var(--app-primary)]">
+          <div className="flex items-center gap-2 text-[var(--app-primary-text)]">
             <Sparkles size={16} />
             <b>Clareza antes de velocidade.</b>
           </div>
@@ -157,6 +183,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div
       data-theme={theme}
+      data-palette={palette}
       data-density={density}
       style={style}
       className="flex min-h-screen bg-[var(--app-bg)] text-[var(--app-text)]"
@@ -251,7 +278,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         router.push(r.href);
                       }}
                     >
-                      <span className="text-[10px] font-semibold tracking-[0.12em] text-[var(--app-primary)] uppercase">
+                      <span className="text-[10px] font-semibold tracking-[0.12em] text-[var(--app-primary-text)] uppercase">
                         {r.type}
                       </span>
                       <b className="text-sm font-semibold text-[var(--app-text)]">

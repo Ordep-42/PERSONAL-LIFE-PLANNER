@@ -56,7 +56,7 @@ export default function AiPage() {
             title="Central de inteligência artificial"
             sub="Ponto central para assistentes pessoais, acadêmicos e tutores."
           />
-          <div className="flex items-start gap-3 rounded-2xl bg-[var(--app-accent)] p-4 text-[var(--app-primary)]">
+          <div className="flex items-start gap-3 rounded-2xl bg-[var(--app-accent)] p-4 text-[var(--app-primary-text)]">
             <Sparkles size={20} className="mt-0.5 shrink-0" />
             <div>
               <b className="text-sm font-semibold">Integração preparada</b>
@@ -75,7 +75,7 @@ export default function AiPage() {
                   key={assistant.title}
                   className="rounded-2xl border border-[var(--app-border)] p-4"
                 >
-                  <Icon size={19} className="text-[var(--app-primary)]" />
+                  <Icon size={19} className="text-[var(--app-primary-text)]" />
                   <b className="mt-2 block text-sm font-semibold text-[var(--app-text)]">
                     {assistant.title}
                   </b>

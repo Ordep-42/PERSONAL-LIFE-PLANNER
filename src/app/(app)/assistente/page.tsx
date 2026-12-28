@@ -23,7 +23,7 @@ export default function AssistantPage() {
         className={`${surfaceClass} flex min-h-[65vh] flex-col overflow-hidden`}
       >
         <div className="flex flex-wrap items-center gap-3 border-b border-[var(--app-border)] p-5">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--app-accent)] text-[var(--app-primary)]">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--app-accent)] text-[var(--app-primary-text)]">
             <Sparkles size={21} />
           </div>
           <div className="min-w-0 flex-1">
@@ -52,7 +52,7 @@ export default function AssistantPage() {
                 className={cx(
                   "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold",
                   m.role === "assistant"
-                    ? "bg-[var(--app-accent)] text-[var(--app-primary)]"
+                    ? "bg-[var(--app-accent)] text-[var(--app-primary-text)]"
                     : "bg-[var(--app-primary)] text-white",
                 )}
               >

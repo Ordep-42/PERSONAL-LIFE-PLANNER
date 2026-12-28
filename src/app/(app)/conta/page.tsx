@@ -39,7 +39,7 @@ export default function AccountPage() {
             title="Autenticação e contas"
             sub="Estrutura preparada para autenticação real no backend."
           />
-          <div className="flex items-start gap-3 rounded-2xl bg-[var(--app-accent)] p-4 text-[var(--app-primary)]">
+          <div className="flex items-start gap-3 rounded-2xl bg-[var(--app-accent)] p-4 text-[var(--app-primary-text)]">
             <ShieldCheck size={19} className="mt-0.5 shrink-0" />
             <div>
               <b className="text-sm font-semibold">Modo local ativo</b>

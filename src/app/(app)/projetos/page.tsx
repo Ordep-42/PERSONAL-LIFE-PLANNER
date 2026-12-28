@@ -75,7 +75,7 @@ export default function ProjectsPage() {
               </span>
               <button
                 type="button"
-                className="rounded-full border border-[var(--app-border)] px-3 py-1.5 text-xs font-semibold text-[var(--app-primary)] transition hover:bg-[var(--app-surface-muted)]"
+                className="rounded-full border border-[var(--app-border)] px-3 py-1.5 text-xs font-semibold text-[var(--app-primary-text)] transition hover:bg-[var(--app-surface-muted)]"
                 onClick={() => incrementProject(p.id)}
               >
                 Atualizar +5%

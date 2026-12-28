@@ -162,7 +162,7 @@ export default function ReaderPage() {
                     key={a.id}
                     className="flex items-start gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] p-3"
                   >
-                    <span className="shrink-0 rounded-full bg-[var(--app-accent)] px-2 py-1 text-[10px] font-semibold text-[var(--app-primary)]">
+                    <span className="shrink-0 rounded-full bg-[var(--app-accent)] px-2 py-1 text-[10px] font-semibold text-[var(--app-primary-text)]">
                       Pág. {a.page}
                     </span>
                     <p className="flex-1 text-sm text-[var(--app-text)]">

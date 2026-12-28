@@ -64,7 +64,7 @@ export function PanelTitle({
       {action ? (
         <button
           type="button"
-          className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--app-primary)] transition hover:opacity-75"
+          className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--app-primary-text)] transition hover:opacity-75"
           onClick={click}
         >
           {action}
@@ -77,7 +77,7 @@ export function PanelTitle({
 
 const metricTone: Record<string, string> = {
   green:
-    "bg-[color-mix(in_srgb,var(--app-primary)_14%,transparent)] text-[var(--app-primary)]",
+    "bg-[color-mix(in_srgb,var(--app-primary)_14%,transparent)] text-[var(--app-primary-text)]",
   lilac: "bg-[#e5def4] text-[#5f4b7a]",
   sand: "bg-[#e8dcc5] text-[#7b5f3f]",
   blue: "bg-[#dceaf2] text-[#315c73]",

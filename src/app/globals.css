@@ -22,33 +22,86 @@
 }
 
 :root {
-  --app-primary: #31563c;
-  --app-accent: #e9f1e9;
-  --app-bg: #f4f6f2;
+  --app-palette-primary: #31563c;
+  --app-palette-accent: #e9f1e9;
+
+  --app-primary: var(--app-palette-primary);
+  --app-primary-text: var(--app-palette-primary);
+  --app-primary-strong: color-mix(in srgb, var(--app-palette-primary) 55%, #0a0a0a);
+  --app-accent: var(--app-palette-accent);
+  --app-bg: color-mix(in srgb, var(--app-palette-primary) 6%, #f8f8f7);
   --app-surface: #ffffff;
-  --app-surface-muted: #eef3ed;
-  --app-border: rgba(20, 35, 28, 0.1);
-  --app-text: #14231c;
-  --app-muted: #5f7167;
+  --app-surface-muted: color-mix(in srgb, var(--app-palette-primary) 10%, #f5f5f5);
+  --app-border: color-mix(in srgb, var(--app-palette-primary) 16%, transparent);
+  --app-text: color-mix(in srgb, var(--app-palette-primary) 28%, #111111);
+  --app-muted: color-mix(in srgb, var(--app-palette-primary) 24%, #5a5a5a);
 }
 
+/* Paletas predefinidas (separadas do modo claro/escuro) */
+[data-palette="forest"] {
+  --app-palette-primary: #31563c;
+  --app-palette-accent: #e9f1e9;
+}
+
+[data-palette="sage"] {
+  --app-palette-primary: #678b5b;
+  --app-palette-accent: #edf2ec;
+}
+
+[data-palette="ocean"] {
+  --app-palette-primary: #41677a;
+  --app-palette-accent: #e8f0f4;
+}
+
+[data-palette="clay"] {
+  --app-palette-primary: #956b55;
+  --app-palette-accent: #f3ebe5;
+}
+
+/* Modo claro: surface sempre #ffffff, demais cores derivadas da paleta */
+[data-theme="light"],
+[data-theme="system"] {
+  color-scheme: light;
+  --app-primary: var(--app-palette-primary);
+  --app-primary-text: var(--app-palette-primary);
+  --app-primary-strong: color-mix(in srgb, var(--app-palette-primary) 55%, #0a0a0a);
+  --app-accent: var(--app-palette-accent);
+  --app-bg: color-mix(in srgb, var(--app-palette-primary) 6%, #f8f8f7);
+  --app-surface: #ffffff;
+  --app-surface-muted: color-mix(in srgb, var(--app-palette-primary) 10%, #f5f5f5);
+  --app-border: color-mix(in srgb, var(--app-palette-primary) 16%, transparent);
+  --app-text: color-mix(in srgb, var(--app-palette-primary) 28%, #111111);
+  --app-muted: color-mix(in srgb, var(--app-palette-primary) 24%, #5a5a5a);
+}
+
+/* Modo escuro: surface sempre #121212, demais cores em tons escuros da paleta */
 [data-theme="dark"] {
-  --app-bg: #0e1914;
-  --app-surface: #15241d;
-  --app-surface-muted: #1b2f26;
-  --app-border: rgba(255, 255, 255, 0.1);
-  --app-text: #edf5ef;
-  --app-muted: #a7b8ad;
+  color-scheme: dark;
+  --app-primary: var(--app-palette-primary);
+  --app-primary-text: color-mix(in srgb, var(--app-palette-primary) 45%, #e8e8e8);
+  --app-primary-strong: color-mix(in srgb, var(--app-palette-primary) 45%, #080808);
+  --app-accent: color-mix(in srgb, var(--app-palette-primary) 28%, #161616);
+  --app-bg: color-mix(in srgb, var(--app-palette-primary) 14%, #0c0c0c);
+  --app-surface: #121212;
+  --app-surface-muted: color-mix(in srgb, var(--app-palette-primary) 18%, #1a1a1a);
+  --app-border: color-mix(in srgb, var(--app-palette-primary) 22%, rgba(255, 255, 255, 0.14));
+  --app-text: color-mix(in srgb, var(--app-palette-primary) 12%, #f2f2f2);
+  --app-muted: color-mix(in srgb, var(--app-palette-primary) 16%, #a6a6a6);
 }
 
 @media (prefers-color-scheme: dark) {
   [data-theme="system"] {
-    --app-bg: #0e1914;
-    --app-surface: #15241d;
-    --app-surface-muted: #1b2f26;
-    --app-border: rgba(255, 255, 255, 0.1);
-    --app-text: #edf5ef;
-    --app-muted: #a7b8ad;
+    color-scheme: dark;
+    --app-primary: var(--app-palette-primary);
+    --app-primary-text: color-mix(in srgb, var(--app-palette-primary) 45%, #e8e8e8);
+    --app-primary-strong: color-mix(in srgb, var(--app-palette-primary) 45%, #080808);
+    --app-accent: color-mix(in srgb, var(--app-palette-primary) 28%, #161616);
+    --app-bg: color-mix(in srgb, var(--app-palette-primary) 14%, #0c0c0c);
+    --app-surface: #121212;
+    --app-surface-muted: color-mix(in srgb, var(--app-palette-primary) 18%, #1a1a1a);
+    --app-border: color-mix(in srgb, var(--app-palette-primary) 22%, rgba(255, 255, 255, 0.14));
+    --app-text: color-mix(in srgb, var(--app-palette-primary) 12%, #f2f2f2);
+    --app-muted: color-mix(in srgb, var(--app-palette-primary) 16%, #a6a6a6);
   }
 }
 

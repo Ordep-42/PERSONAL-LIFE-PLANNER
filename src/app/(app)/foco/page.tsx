@@ -51,7 +51,7 @@ export default function FocusPage() {
       <PageHeading title={item.label} description={item.description} />
       <div className="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
         <section className={`${surfaceClass} p-5 sm:p-6`}>
-          <div className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.16em] text-[var(--app-primary)] uppercase">
+          <div className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.16em] text-[var(--app-primary-text)] uppercase">
             <Timer size={16} /> SESSÃO DE CONCENTRAÇÃO
           </div>
           <h2 className="mt-3 text-2xl font-bold tracking-tight text-[var(--app-text)]">
@@ -75,7 +75,7 @@ export default function FocusPage() {
                 className={cx(
                   "flex-1 rounded-xl px-3 py-2 text-xs font-semibold transition",
                   focusMode === mode.label
-                    ? "bg-[var(--app-surface)] text-[var(--app-primary)] shadow-sm"
+                    ? "bg-[var(--app-surface)] text-[var(--app-primary-text)] shadow-sm"
                     : "text-[var(--app-muted)] hover:text-[var(--app-text)]",
                 )}
                 onClick={() => changeFocusMode(mode.label)}

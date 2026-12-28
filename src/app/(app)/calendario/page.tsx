@@ -65,7 +65,7 @@ export default function CalendarPage() {
                   className={cx(
                     "rounded-full px-3 py-1.5 text-xs font-semibold transition",
                     calendarMode === mode
-                      ? "bg-[var(--app-surface)] text-[var(--app-primary)] shadow-sm"
+                      ? "bg-[var(--app-surface)] text-[var(--app-primary-text)] shadow-sm"
                       : "text-[var(--app-muted)] hover:text-[var(--app-text)]",
                   )}
                   onClick={() => setCalendarMode(mode)}
@@ -140,7 +140,7 @@ export default function CalendarPage() {
                       <small
                         key={e.id}
                         title={e.title}
-                        className="block truncate rounded-md bg-[var(--app-accent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--app-primary)]"
+                        className="block truncate rounded-md bg-[var(--app-accent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--app-primary-text)]"
                       >
                         {e.time} {e.title}
                       </small>
@@ -218,7 +218,7 @@ export default function CalendarPage() {
                     .map((e) => (
                       <span
                         key={e.id}
-                        className="rounded-full bg-[var(--app-accent)] px-2.5 py-1 font-medium text-[var(--app-primary)]"
+                        className="rounded-full bg-[var(--app-accent)] px-2.5 py-1 font-medium text-[var(--app-primary-text)]"
                       >
                         {e.time} · {e.title}
                       </span>
@@ -249,7 +249,7 @@ export default function CalendarPage() {
                 key={e.id}
                 className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--app-border)] p-3 text-sm"
               >
-                <b className="text-xs font-semibold text-[var(--app-primary)]">
+                <b className="text-xs font-semibold text-[var(--app-primary-text)]">
                   {fmtDate(e.date)} · {e.time}
                 </b>
                 <span className="flex-1 font-medium text-[var(--app-text)]">

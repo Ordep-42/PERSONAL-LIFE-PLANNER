@@ -49,7 +49,7 @@ export default function NotificationsPage() {
           </div>
           <button
             type="button"
-            className="inline-flex items-center gap-1 rounded-full border border-[var(--app-border)] px-3 py-1.5 text-xs font-semibold text-[var(--app-primary)] hover:bg-[var(--app-surface-muted)]"
+            className="inline-flex items-center gap-1 rounded-full border border-[var(--app-border)] px-3 py-1.5 text-xs font-semibold text-[var(--app-primary-text)] hover:bg-[var(--app-surface-muted)]"
             onClick={() => openCreate("reminder")}
           >
             <Plus size={14} /> Novo lembrete

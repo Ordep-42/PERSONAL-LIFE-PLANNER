@@ -225,7 +225,7 @@ export default function AcademicsPage() {
                     Peso {a.weight}
                   </span>
                 </div>
-                <div className="rounded-full bg-[var(--app-accent)] px-3 py-1 text-xs font-semibold text-[var(--app-primary)]">
+                <div className="rounded-full bg-[var(--app-accent)] px-3 py-1 text-xs font-semibold text-[var(--app-primary-text)]">
                   {a.grade === null
                     ? "Pendente"
                     : `${a.grade.toLocaleString("pt-BR")} / 10`}

@@ -62,7 +62,7 @@ export default function NotesPage() {
         {visible.map((n) => (
           <article key={n.id} className={cx(surfaceClass, "flex flex-col p-5")}>
             <div className="flex items-start justify-between gap-3">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--app-primary)]">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--app-primary-text)]">
                 <BookMarked size={15} /> {n.notebook} · {n.tag}
               </span>
               <button
@@ -84,14 +84,14 @@ export default function NotesPage() {
               <span className="flex-1">Atualizada {n.updated}</span>
               <button
                 type="button"
-                className="font-semibold text-[var(--app-primary)] hover:opacity-75"
+                className="font-semibold text-[var(--app-primary-text)] hover:opacity-75"
                 onClick={() => setNoteDraft(n)}
               >
                 Editar
               </button>
               <button
                 type="button"
-                className="inline-flex items-center gap-1 font-semibold text-[var(--app-primary)] hover:opacity-75"
+                className="inline-flex items-center gap-1 font-semibold text-[var(--app-primary-text)] hover:opacity-75"
                 onClick={() =>
                   downloadBlob(
                     new Blob([n.body], { type: "text/markdown" }),

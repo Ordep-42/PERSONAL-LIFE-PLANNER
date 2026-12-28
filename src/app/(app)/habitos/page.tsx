@@ -37,7 +37,7 @@ export default function HabitsPage() {
               className="flex flex-col rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-muted)]/50 p-4"
             >
               <div className="flex items-start justify-between">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--app-accent)] text-[var(--app-primary)]">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--app-accent)] text-[var(--app-primary-text)]">
                   <Activity size={18} />
                 </span>
                 <button

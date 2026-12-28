@@ -59,7 +59,7 @@ export default function OverviewPage() {
         className="relative overflow-hidden rounded-3xl p-6 text-white shadow-sm sm:p-8"
         style={{
           background:
-            "linear-gradient(135deg, var(--app-primary), color-mix(in srgb, var(--app-primary) 55%, #0b1410))",
+            "linear-gradient(135deg, var(--app-primary), var(--app-primary-strong))",
         }}
       >
         <div className="relative z-10 max-w-xl">
@@ -236,7 +236,7 @@ export default function OverviewPage() {
               key={e.id}
               className="flex items-start gap-3 border-b border-[var(--app-border)] py-3 last:border-b-0"
             >
-              <div className="w-14 shrink-0 rounded-xl bg-[var(--app-surface-muted)] px-2 py-1.5 text-center text-xs font-bold text-[var(--app-primary)]">
+              <div className="w-14 shrink-0 rounded-xl bg-[var(--app-surface-muted)] px-2 py-1.5 text-center text-xs font-bold text-[var(--app-primary-text)]">
                 {e.time}
               </div>
               <div>
@@ -266,7 +266,7 @@ export default function OverviewPage() {
               key={r.id}
               className="flex items-start gap-3 border-b border-[var(--app-border)] py-3 last:border-b-0"
             >
-              <Bell size={16} className="mt-0.5 text-[var(--app-primary)]" />
+              <Bell size={16} className="mt-0.5 text-[var(--app-primary-text)]" />
               <div>
                 <b className="block text-sm font-semibold text-[var(--app-text)]">
                   {r.title}

@@ -56,7 +56,7 @@ export default function LibraryPage() {
       <PageHeading title={item.label} description={item.description} />
 
       <section className="mb-6 flex flex-col items-center justify-center rounded-3xl border border-dashed border-[var(--app-border)] bg-[var(--app-surface)] px-6 py-8 text-center shadow-sm">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--app-accent)] text-[var(--app-primary)]">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--app-accent)] text-[var(--app-primary-text)]">
           <Upload size={21} />
         </div>
         <h3 className="mt-3 text-base font-bold text-[var(--app-text)]">
@@ -134,7 +134,7 @@ export default function LibraryPage() {
             key={d.id}
             className="flex flex-wrap items-center gap-3 border-b border-[var(--app-border)] py-3 last:border-b-0"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--app-surface-muted)] text-[var(--app-primary)]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--app-surface-muted)] text-[var(--app-primary-text)]">
               <FileText size={18} />
             </div>
             <div className="min-w-0 flex-1">
