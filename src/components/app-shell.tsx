@@ -12,7 +12,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type {  ReactNode } from "react";
 
 import { CreateModal } from "@/components/create-modal";
 import { cx } from "@/components/ui";
@@ -73,7 +73,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               "--app-palette-accent": pref.customAccent || "#e9f1e9",
             }
           : {}),
-      }) as CSSProperties,
+      }),
     [
       font,
       pref.fontSize,
