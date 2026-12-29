@@ -14,6 +14,7 @@ import {
   folders,
   goals,
   habits,
+  inboxItems,
   integrationSettings,
   notes,
   preferences,
@@ -196,6 +197,18 @@ export async function saveCanvasNoteAction(
     if (!created) {
       throw new Error("Não foi possível salvar a nota.");
     }
+
+    if (data.notebook === "Caixa de entrada") {
+      await db.insert(inboxItems).values({
+        userId,
+        kind: "note",
+        status: "pending",
+        title: data.title,
+        content: bodyText,
+        noteId: created.id,
+      });
+    }
+
     return { id: created.id };
   });
 }

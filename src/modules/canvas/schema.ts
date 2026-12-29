@@ -18,14 +18,24 @@ const strokePointSchema = z.tuple([
 const freehandElementSchema = baseElementSchema.extend({
   type: z.literal("freehand"),
   tool: z.enum(["pen", "highlighter"]),
+  tip: z
+    .enum(["ballpoint", "fountain", "brush", "calligraphy", "flat", "round"])
+    .optional(),
   points: z.array(strokePointSchema).max(20_000),
   color: z.string().max(40),
   size: z.number().finite().min(1).max(120),
   opacity: z.number().finite().min(0.05).max(1),
 });
 
+const eraserAreaElementSchema = baseElementSchema.extend({
+  type: z.literal("eraser_area"),
+  points: z.array(strokePointSchema).max(20_000),
+  size: z.number().finite().min(4).max(160),
+  target: z.enum(["all", "highlighter"]).optional(),
+});
+
 const shapeElementSchema = baseElementSchema.extend({
-  type: z.enum(["rect", "ellipse"]),
+  type: z.enum(["rect", "ellipse", "triangle"]),
   width: z.number().finite().min(0),
   height: z.number().finite().min(0),
   stroke: z.string().max(40),
@@ -56,14 +66,21 @@ const textElementSchema = baseElementSchema.extend({
 
 export const canvasElementSchema = z.discriminatedUnion("type", [
   freehandElementSchema,
+  eraserAreaElementSchema,
   shapeElementSchema,
   linearElementSchema,
   textElementSchema,
 ]);
+
+export const canvasPageSchema = z.object({
+  id: z.string().min(1).max(120),
+  elements: z.array(canvasElementSchema).max(5_000),
+});
 
 export const canvasDocumentSchema = z.object({
   version: z.literal(1),
   paper: z.enum(["blank", "lined", "grid", "dotted"]),
   backgroundColor: z.string().max(40),
   elements: z.array(canvasElementSchema).max(5_000),
+  pages: z.array(canvasPageSchema).max(100).optional(),
 });

@@ -1,6 +1,6 @@
 import { getStroke, type StrokeOptions } from "perfect-freehand";
 
-import type { StrokePoint } from "./types";
+import type { HighlighterTip, PenTip, StrokePoint } from "./types";
 
 const average = (a: number, b: number) => (a + b) / 2;
 
@@ -13,13 +13,9 @@ export function getSvgPathFromStroke(
     return "";
   }
 
-  const a = points[0];
-  const b = points[1];
-  const c = points[2];
-
-  const [ax, ay] = a ?? [];
-  const [bx, by] = b ?? [];
-  const [cx, cy] = c ?? [];
+  const [ax, ay] = points[0] ?? [];
+  const [bx, by] = points[1] ?? [];
+  const [cx, cy] = points[2] ?? [];
 
   if (
     ax === undefined ||
@@ -59,33 +55,82 @@ export function buildStrokePath(
   points: StrokePoint[],
   tool: "pen" | "highlighter",
   size: number,
+  tip?: PenTip | HighlighterTip,
 ): string {
   if (points.length === 0) {
     return "";
   }
 
-  const options: StrokeOptions =
-    tool === "highlighter"
-      ? {
-          size: size * 3.2,
-          thinning: 0,
-          smoothing: 0.55,
-          streamline: 0.55,
+  const simulatePressure = points.every((p) => p[2] === 0.5);
+  let options: StrokeOptions;
+
+  if (tool === "highlighter") {
+    const isRound = tip === "round";
+    options = {
+      size: size * 3.2,
+      thinning: 0,
+      smoothing: 0.55,
+      streamline: 0.55,
+      easing: (t) => t,
+      simulatePressure: false,
+      start: { cap: isRound, taper: 0 },
+      end: { cap: isRound, taper: 0 },
+    };
+  } else {
+    switch (tip) {
+      case "ballpoint":
+        options = {
+          size,
+          thinning: 0.12,
+          smoothing: 0.45,
+          streamline: 0.45,
           easing: (t) => t,
           simulatePressure: false,
-          start: { cap: false, taper: 0 },
-          end: { cap: false, taper: 0 },
-        }
-      : {
-          size,
-          thinning: 0.55,
-          smoothing: 0.5,
-          streamline: 0.5,
-          easing: (t) => t,
-          simulatePressure: points.every((p) => p[2] === 0.5),
           start: { cap: true, taper: 0 },
           end: { cap: true, taper: 0 },
         };
+        break;
+      case "brush":
+        options = {
+          size: size * 1.45,
+          thinning: 0.85,
+          smoothing: 0.65,
+          streamline: 0.55,
+          easing: (t) => Math.sin((t * Math.PI) / 2),
+          simulatePressure,
+          start: { cap: true, taper: size * 1.2 },
+          end: { cap: true, taper: size * 2.2 },
+        };
+        break;
+      case "calligraphy":
+        options = {
+          size: size * 1.2,
+          thinning: 0.72,
+          smoothing: 0.5,
+          streamline: 0.4,
+          easing: (t) => t * t,
+          simulatePressure,
+          start: { cap: false, taper: 0 },
+          end: { cap: false, taper: size * 0.8 },
+        };
+        break;
+      case "fountain":
+      case "flat":
+      case "round":
+      case undefined:
+        options = {
+          size,
+          thinning: 0.58,
+          smoothing: 0.52,
+          streamline: 0.48,
+          easing: (t) => t,
+          simulatePressure,
+          start: { cap: true, taper: 0 },
+          end: { cap: true, taper: size * 0.6 },
+        };
+        break;
+    }
+  }
 
   const outline = getStroke(points, options);
   if (outline.length < 4) {

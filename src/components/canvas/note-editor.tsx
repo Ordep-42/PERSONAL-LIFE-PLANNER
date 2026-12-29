@@ -2,21 +2,23 @@
 
 import {
   ArrowLeft,
-  ArrowRight,
-  Circle,
+  Brush,
+  ChevronDown,
   Download,
   Eraser,
+  Feather,
+  FilePlus2,
   FolderKanban,
   Highlighter,
   Loader2,
-  Minus,
   MousePointer2,
+  Palette,
+  Pen,
   PenLine,
   PenTool,
   Redo2,
   RotateCcw,
   Save,
-  Square,
   Trash2,
   Type,
   Undo2,
@@ -32,13 +34,19 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { createElementId } from "@/modules/canvas/freehand";
 import {
   type CanvasDocument,
-  type CanvasElement,
+  type CanvasPage,
   type CanvasTool,
+  createDefaultPage,
   DEFAULT_CANVAS_DOCUMENT,
+  type EraserMode,
+  getDocumentPages,
+  type HighlighterTip,
   INBOX_NOTEBOOK,
   type PaperStyle,
+  type PenTip,
 } from "@/modules/canvas/types";
 import type { Note } from "@/modules/core/types";
 import {
@@ -46,14 +54,18 @@ import {
   saveCanvasNoteAction,
 } from "@/modules/planner/actions";
 
-import type { WhiteboardCanvasHandle } from "./whiteboard-canvas";
+import {
+  MAX_ZOOM,
+  MIN_ZOOM,
+  type WhiteboardCanvasHandle,
+} from "./whiteboard-canvas";
 
 const WhiteboardCanvas = dynamic(
   () => import("./whiteboard-canvas").then((mod) => mod.WhiteboardCanvas),
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-full w-full items-center justify-center bg-[#fffdf9] text-sm text-muted-foreground">
+      <div className="flex h-full w-full items-center justify-center bg-muted/60 text-sm text-muted-foreground">
         <Loader2 className="mr-2 size-4 animate-spin" />
         Carregando quadro branco...
       </div>
@@ -68,7 +80,36 @@ const COLOR_SWATCHES = [
   "#dc2626",
   "#d97706",
   "#7c3aed",
+];
+
+const EXTENDED_COLORS = [
+  "#0f172a",
+  "#475569",
+  "#94a3b8",
+  "#dc2626",
+  "#ea580c",
+  "#d97706",
+  "#ca8a04",
+  "#65a30d",
+  "#16a34a",
+  "#31563c",
+  "#0d9488",
+  "#0284c7",
+  "#2563eb",
+  "#4f46e5",
+  "#7c3aed",
+  "#c026d3",
+  "#db2777",
+  "#881337",
+];
+
+const HIGHLIGHTER_COLORS = [
   "#facc15",
+  "#86efac",
+  "#7dd3fc",
+  "#f9a8d4",
+  "#fdba74",
+  "#c4b5fd",
 ];
 
 const PAPER_OPTIONS: Array<{ value: PaperStyle; label: string }> = [
@@ -78,21 +119,32 @@ const PAPER_OPTIONS: Array<{ value: PaperStyle; label: string }> = [
   { value: "blank", label: "Liso" },
 ];
 
-const TOOL_OPTIONS: Array<{
-  id: CanvasTool;
+const PEN_TIPS: Array<{
+  id: PenTip;
   label: string;
-  icon: typeof MousePointer2;
+  desc: string;
+  icon: typeof PenTool;
 }> = [
-  { id: "select", label: "Selecionar", icon: MousePointer2 },
-  { id: "pen", label: "Caneta", icon: PenTool },
-  { id: "highlighter", label: "Marca-texto", icon: Highlighter },
-  { id: "eraser", label: "Borracha", icon: Eraser },
-  { id: "rect", label: "Retângulo", icon: Square },
-  { id: "ellipse", label: "Elipse", icon: Circle },
-  { id: "line", label: "Linha", icon: Minus },
-  { id: "arrow", label: "Seta", icon: ArrowRight },
-  { id: "text", label: "Texto", icon: Type },
+  {
+    id: "ballpoint",
+    label: "Esferográfica",
+    desc: "Traço uniforme",
+    icon: Pen,
+  },
+  { id: "fountain", label: "Tinteiro", desc: "Por pressão", icon: PenTool },
+  { id: "brush", label: "Pincel", desc: "Suave", icon: Brush },
+  { id: "calligraphy", label: "Caligrafia", desc: "Chanfrada", icon: Feather },
 ];
+
+const HIGHLIGHTER_TIPS: Array<{
+  id: HighlighterTip;
+  label: string;
+}> = [
+  { id: "flat", label: "Ponta reta" },
+  { id: "round", label: "Ponta redonda" },
+];
+
+type OpenMenu = "pen" | "highlighter" | "eraser" | "color" | null;
 
 type ProjectOption = {
   id: string;
@@ -107,6 +159,7 @@ type NoteEditorProps = {
 export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
   const router = useRouter();
   const canvasRef = useRef<WhiteboardCanvasHandle | null>(null);
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
 
   const [noteId, setNoteId] = useState<string | undefined>(initialNote?.id);
   const [title, setTitle] = useState(initialNote?.title ?? "");
@@ -117,31 +170,58 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
   const [project, setProject] = useState(initialNote?.project ?? "");
   const [showMeta, setShowMeta] = useState(false);
 
-  const [doc, setDoc] = useState<CanvasDocument>(
-    initialNote?.canvasData ?? DEFAULT_CANVAS_DOCUMENT,
+  const initialDoc = initialNote?.canvasData ?? DEFAULT_CANVAS_DOCUMENT;
+  const [paper, setPaper] = useState<PaperStyle>(initialDoc.paper);
+  const [backgroundColor] = useState(initialDoc.backgroundColor);
+  const [pages, setPages] = useState<CanvasPage[]>(() =>
+    getDocumentPages(initialDoc),
   );
-  const [past, setPast] = useState<CanvasElement[][]>([]);
-  const [future, setFuture] = useState<CanvasElement[][]>([]);
+  const [past, setPast] = useState<CanvasPage[][]>([]);
+  const [future, setFuture] = useState<CanvasPage[][]>([]);
 
   const [tool, setTool] = useState<CanvasTool>("pen");
+  const [penTip, setPenTip] = useState<PenTip>("fountain");
+  const [penOpacity, setPenOpacity] = useState(1);
+  const [highlighterTip, setHighlighterTip] = useState<HighlighterTip>("flat");
+  const [highlighterOpacity, setHighlighterOpacity] = useState(0.35);
+  const [eraserMode, setEraserMode] = useState<EraserMode>("area");
+  const [eraserSize, setEraserSize] = useState(28);
+  const [eraseHighlighterOnly, setEraseHighlighterOnly] = useState(false);
   const [color, setColor] = useState("#1e293b");
-  const [fillColor, setFillColor] = useState("transparent");
   const [strokeWidth, setStrokeWidth] = useState(4);
   const [penOnly, setPenOnly] = useState(false);
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(MIN_ZOOM);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
 
   const [saveState, setSaveState] = useState<
     "idle" | "dirty" | "saving" | "saved"
   >(initialNote ? "saved" : "idle");
 
-  const docRef = useRef(doc);
-  docRef.current = doc;
+  const pagesRef = useRef(pages);
+  pagesRef.current = pages;
 
-  const commitElements = useCallback((nextElements: CanvasElement[]) => {
-    setPast((prev) => [...prev.slice(-39), docRef.current.elements]);
+  // Close tool popovers when clicking outside the toolbar
+  useEffect(() => {
+    if (!openMenu) {
+      return;
+    }
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        toolbarRef.current &&
+        !toolbarRef.current.contains(e.target as Node)
+      ) {
+        setOpenMenu(null);
+      }
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => window.removeEventListener("pointerdown", onPointerDown);
+  }, [openMenu]);
+
+  const commitPages = useCallback((nextPages: CanvasPage[]) => {
+    setPast((prev) => [...prev.slice(-39), pagesRef.current]);
     setFuture([]);
-    setDoc((prev) => ({ ...prev, elements: nextElements }));
+    setPages(nextPages);
     setSaveState("dirty");
   }, []);
 
@@ -151,8 +231,8 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
       if (!previous) {
         return prev;
       }
-      setFuture((f) => [docRef.current.elements, ...f.slice(0, 39)]);
-      setDoc((curr) => ({ ...curr, elements: previous }));
+      setFuture((f) => [pagesRef.current, ...f.slice(0, 39)]);
+      setPages(previous);
       setSelectedId(null);
       setSaveState("dirty");
       return prev.slice(0, -1);
@@ -165,13 +245,19 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
       if (!next) {
         return prev;
       }
-      setPast((p) => [...p.slice(-39), docRef.current.elements]);
-      setDoc((curr) => ({ ...curr, elements: next }));
+      setPast((p) => [...p.slice(-39), pagesRef.current]);
+      setPages(next);
       setSelectedId(null);
       setSaveState("dirty");
       return prev.slice(1);
     });
   }, []);
+
+  const handleAddPage = () => {
+    const nextPage = createDefaultPage(createElementId("page"));
+    commitPages([...pagesRef.current, nextPage]);
+    toast.success(`Página ${pagesRef.current.length + 1} adicionada.`);
+  };
 
   const handleSave = useCallback(
     async (silent = false) => {
@@ -180,6 +266,15 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
         setTitle(effectiveTitle);
       }
 
+      const currentPages = pagesRef.current;
+      const payloadDoc: CanvasDocument = {
+        version: 1,
+        paper,
+        backgroundColor,
+        elements: currentPages[0]?.elements ?? [],
+        pages: currentPages,
+      };
+
       setSaveState("saving");
       const result = await saveCanvasNoteAction({
         id: noteId,
@@ -187,7 +282,7 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
         notebook: notebook.trim() || INBOX_NOTEBOOK,
         tag: tag.trim() || "Geral",
         project,
-        canvasData: docRef.current,
+        canvasData: payloadDoc,
       });
 
       if (!result.ok) {
@@ -208,10 +303,10 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
         toast.success("Nota salva.");
       }
     },
-    [noteId, title, notebook, tag, project],
+    [noteId, title, notebook, tag, project, paper, backgroundColor],
   );
 
-  // Keyboard shortcuts: Ctrl/Cmd+S, Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z
+  // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
@@ -266,18 +361,31 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
   };
 
   const handleClearCanvas = () => {
-    if (doc.elements.length === 0) {
+    const hasContent = pages.some((p) => p.elements.length > 0);
+    if (!hasContent) {
       return;
     }
-    commitElements([]);
+    commitPages([createDefaultPage()]);
     setSelectedId(null);
   };
 
-  const handleSelectTool = (nextTool: CanvasTool) => {
-    setTool(nextTool);
-    if (nextTool === "highlighter" && color === "#1e293b") {
-      setColor("#facc15");
+  const handleDropdownToolClick = (
+    target: "pen" | "highlighter" | "eraser",
+  ) => {
+    if (tool === target) {
+      setOpenMenu((prev) => (prev === target ? null : target));
+    } else {
+      setTool(target);
+      setOpenMenu(target);
+      if (target === "highlighter" && color === "#1e293b") {
+        setColor("#facc15");
+      }
     }
+  };
+
+  const handleSimpleToolClick = (target: CanvasTool) => {
+    setTool(target);
+    setOpenMenu(null);
   };
 
   return (
@@ -302,7 +410,7 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
             setSaveState("dirty");
           }}
           placeholder="Título da nota..."
-          className="h-9 min-w-[160px] flex-1 border-transparent bg-transparent text-base font-semibold shadow-none focus-visible:border-border focus-visible:bg-background"
+          className="h-9 min-w-[140px] flex-1 border-transparent bg-transparent text-base font-semibold shadow-none focus-visible:border-border focus-visible:bg-background"
         />
 
         <div className="flex items-center gap-1.5">
@@ -364,7 +472,7 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
         </div>
       </header>
 
-      {/* Associations bar */}
+      {/* Associations panel */}
       {showMeta ? (
         <div className="grid gap-3 border-b border-border bg-muted/40 px-4 py-3 sm:grid-cols-3">
           <div className="space-y-1">
@@ -421,35 +529,350 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
         </div>
       ) : null}
 
-      {/* Samsung Notes-style toolbar */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-background/95 px-3 py-2">
+      {/* Samsung Notes-style toolbar with popovers */}
+      <div
+        ref={toolbarRef}
+        className="relative z-20 flex flex-wrap items-center gap-1.5 border-b border-border bg-background/95 px-2.5 py-2 sm:gap-2 sm:px-3"
+      >
+        {/* Main tools */}
         <div className="flex items-center gap-0.5 rounded-lg border border-border bg-muted/40 p-0.5">
-          {TOOL_OPTIONS.map((item) => {
-            const Icon = item.icon;
-            const active = tool === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                title={item.label}
-                aria-label={item.label}
-                onClick={() => handleSelectTool(item.id)}
-                className={`rounded-md p-1.5 transition-colors ${
-                  active
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-foreground hover:bg-muted"
-                }`}
-              >
-                <Icon className="size-4" />
-              </button>
-            );
-          })}
+          <button
+            type="button"
+            title="Selecionar"
+            aria-label="Selecionar"
+            onClick={() => handleSimpleToolClick("select")}
+            className={`rounded-md p-1.5 transition-colors ${
+              tool === "select"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-foreground hover:bg-muted"
+            }`}
+          >
+            <MousePointer2 className="size-4" />
+          </button>
+
+          {/* Pen dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              title="Caneta (clique para pontas e tamanho)"
+              aria-label="Caneta"
+              onClick={() => handleDropdownToolClick("pen")}
+              className={`inline-flex items-center gap-0.5 rounded-md p-1.5 transition-colors ${
+                tool === "pen"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-foreground hover:bg-muted"
+              }`}
+            >
+              <PenTool className="size-4" />
+              <ChevronDown className="size-3 opacity-75" />
+            </button>
+
+            {openMenu === "pen" ? (
+              <div className="absolute top-full left-0 z-40 mt-2 w-64 rounded-xl border border-border bg-popover p-3 shadow-xl">
+                <p className="mb-2 text-xs font-semibold text-foreground">
+                  Ponta da caneta
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {PEN_TIPS.map((tip) => {
+                    const TipIcon = tip.icon;
+                    return (
+                      <button
+                        key={tip.id}
+                        type="button"
+                        onClick={() => setPenTip(tip.id)}
+                        className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors ${
+                          penTip === tip.id
+                            ? "border-primary bg-accent text-accent-foreground"
+                            : "border-border hover:bg-muted"
+                        }`}
+                      >
+                        <TipIcon className="size-4 shrink-0" />
+                        <span className="flex flex-col leading-tight">
+                          <span className="text-xs font-medium">
+                            {tip.label}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground">
+                            {tip.desc}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-3 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-foreground">Tamanho</span>
+                    <span className="text-muted-foreground">
+                      {strokeWidth}px
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="size-5 shrink-0 rounded-full border border-border"
+                      style={{
+                        backgroundColor: color,
+                        opacity: penOpacity,
+                        transform: `scale(${Math.min(1, Math.max(0.25, strokeWidth / 16))})`,
+                      }}
+                    />
+                    <input
+                      type="range"
+                      min={1}
+                      max={20}
+                      value={strokeWidth}
+                      onChange={(e) => setStrokeWidth(Number(e.target.value))}
+                      className="h-1.5 flex-1 cursor-pointer accent-primary"
+                    />
+                  </div>
+                </div>
+                <div className="mt-2.5 space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-foreground">
+                      Opacidade
+                    </span>
+                    <span className="text-muted-foreground">
+                      {Math.round(penOpacity * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={15}
+                    max={100}
+                    value={Math.round(penOpacity * 100)}
+                    onChange={(e) =>
+                      setPenOpacity(Number(e.target.value) / 100)
+                    }
+                    className="h-1.5 w-full cursor-pointer accent-primary"
+                  />
+                </div>
+                <p className="mt-2.5 text-[10px] leading-snug text-muted-foreground">
+                  Dica: segure a ponta por 0,5s no final do traço para completar
+                  linhas, círculos, quadrados ou triângulos.
+                </p>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Highlighter dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              title="Marca-texto (clique para opções)"
+              aria-label="Marca-texto"
+              onClick={() => handleDropdownToolClick("highlighter")}
+              className={`inline-flex items-center gap-0.5 rounded-md p-1.5 transition-colors ${
+                tool === "highlighter"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-foreground hover:bg-muted"
+              }`}
+            >
+              <Highlighter className="size-4" />
+              <ChevronDown className="size-3 opacity-75" />
+            </button>
+
+            {openMenu === "highlighter" ? (
+              <div className="absolute top-full left-0 z-40 mt-2 w-60 rounded-xl border border-border bg-popover p-3 shadow-xl">
+                <p className="mb-2 text-xs font-semibold text-foreground">
+                  Marca-texto
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {HIGHLIGHTER_TIPS.map((tip) => (
+                    <button
+                      key={tip.id}
+                      type="button"
+                      onClick={() => setHighlighterTip(tip.id)}
+                      className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
+                        highlighterTip === tip.id
+                          ? "border-primary bg-accent text-accent-foreground"
+                          : "border-border hover:bg-muted"
+                      }`}
+                    >
+                      {tip.id === "flat" ? (
+                        <span
+                          className="h-2.5 w-4 rotate-[-18deg] rounded-[1px]"
+                          style={{
+                            backgroundColor: color,
+                            opacity: Math.max(0.55, highlighterOpacity),
+                          }}
+                        />
+                      ) : (
+                        <span
+                          className="h-2.5 w-4 rounded-full"
+                          style={{
+                            backgroundColor: color,
+                            opacity: Math.max(0.55, highlighterOpacity),
+                          }}
+                        />
+                      )}
+                      {tip.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-3 space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium">Espessura</span>
+                    <span className="text-muted-foreground">
+                      {strokeWidth}px
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={2}
+                    max={18}
+                    value={strokeWidth}
+                    onChange={(e) => setStrokeWidth(Number(e.target.value))}
+                    className="h-1.5 w-full cursor-pointer accent-primary"
+                  />
+                </div>
+                <div className="mt-2.5 space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium">Opacidade</span>
+                    <span className="text-muted-foreground">
+                      {Math.round(highlighterOpacity * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={15}
+                    max={70}
+                    value={Math.round(highlighterOpacity * 100)}
+                    onChange={(e) =>
+                      setHighlighterOpacity(Number(e.target.value) / 100)
+                    }
+                    className="h-1.5 w-full cursor-pointer accent-primary"
+                  />
+                </div>
+                <div className="mt-3 flex items-center gap-1.5">
+                  {HIGHLIGHTER_COLORS.map((swatch) => (
+                    <button
+                      key={swatch}
+                      type="button"
+                      onClick={() => setColor(swatch)}
+                      className={`size-6 rounded-full border transition-transform ${
+                        color.toLowerCase() === swatch
+                          ? "scale-110 border-foreground ring-2 ring-ring/40"
+                          : "border-border"
+                      }`}
+                      style={{ backgroundColor: swatch }}
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Eraser dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              title="Borracha (área ou traço)"
+              aria-label="Borracha"
+              onClick={() => handleDropdownToolClick("eraser")}
+              className={`inline-flex items-center gap-0.5 rounded-md p-1.5 transition-colors ${
+                tool === "eraser"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-foreground hover:bg-muted"
+              }`}
+            >
+              <Eraser className="size-4" />
+              <ChevronDown className="size-3 opacity-75" />
+            </button>
+
+            {openMenu === "eraser" ? (
+              <div className="absolute top-full left-0 z-40 mt-2 w-60 rounded-xl border border-border bg-popover p-3 shadow-xl">
+                <p className="mb-2 text-xs font-semibold text-foreground">
+                  Modo da borracha
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setEraserMode("area")}
+                    className={`rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
+                      eraserMode === "area"
+                        ? "border-primary bg-accent text-accent-foreground"
+                        : "border-border hover:bg-muted"
+                    }`}
+                  >
+                    Por área
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEraserMode("stroke")}
+                    className={`rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
+                      eraserMode === "stroke"
+                        ? "border-primary bg-accent text-accent-foreground"
+                        : "border-border hover:bg-muted"
+                    }`}
+                  >
+                    Por traço
+                  </button>
+                </div>
+
+                {eraserMode === "area" ? (
+                  <div className="mt-3 space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium">Tamanho</span>
+                      <span className="text-muted-foreground">
+                        {eraserSize}px
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="shrink-0 rounded-full border border-foreground/60 bg-muted"
+                        style={{
+                          width: Math.min(28, Math.max(8, eraserSize / 2.2)),
+                          height: Math.min(28, Math.max(8, eraserSize / 2.2)),
+                        }}
+                      />
+                      <input
+                        type="range"
+                        min={10}
+                        max={80}
+                        value={eraserSize}
+                        onChange={(e) => setEraserSize(Number(e.target.value))}
+                        className="h-1.5 flex-1 cursor-pointer accent-primary"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-2.5 text-[11px] text-muted-foreground">
+                    Arraste sobre um traço, forma ou texto para apagá-lo por
+                    inteiro.
+                  </p>
+                )}
+
+                <label className="mt-3 flex cursor-pointer items-center gap-2 border-t border-border pt-2.5 text-xs font-medium text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={eraseHighlighterOnly}
+                    onChange={(e) => setEraseHighlighterOnly(e.target.checked)}
+                    className="size-3.5 accent-primary"
+                  />
+                  Apagar somente marca-texto
+                </label>
+              </div>
+            ) : null}
+          </div>
+
+          <span className="mx-0.5 h-4 w-px bg-border" />
+
+          <button
+            type="button"
+            title="Caixa de texto"
+            aria-label="Texto"
+            onClick={() => handleSimpleToolClick("text")}
+            className={`rounded-md p-1.5 transition-colors ${
+              tool === "text"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-foreground hover:bg-muted"
+            }`}
+          >
+            <Type className="size-4" />
+          </button>
         </div>
 
-        <span className="h-5 w-px bg-border" />
-
-        {/* Colors */}
-        <div className="flex items-center gap-1">
+        {/* Clean circular color picker (no ugly native box on mobile) */}
+        <div className="relative flex items-center gap-1">
           {COLOR_SWATCHES.map((swatch) => (
             <button
               key={swatch}
@@ -464,62 +887,78 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
               style={{ backgroundColor: swatch }}
             />
           ))}
-          <input
-            type="color"
-            aria-label="Cor personalizada"
-            value={color}
-            onChange={(e) => setColor(e.target.value)}
-            className="h-6 w-6 cursor-pointer rounded border border-border bg-transparent p-0"
-          />
-        </div>
-
-        <span className="h-5 w-px bg-border" />
-
-        {/* Stroke width */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">{strokeWidth}px</span>
-          <input
-            type="range"
-            min={1}
-            max={20}
-            value={strokeWidth}
-            aria-label="Espessura do traço"
-            onChange={(e) => setStrokeWidth(Number(e.target.value))}
-            className="h-1.5 w-20 cursor-pointer accent-primary"
-          />
-        </div>
-
-        {(tool === "rect" || tool === "ellipse") && (
           <button
             type="button"
+            aria-label="Mais cores"
+            title="Mais cores"
             onClick={() =>
-              setFillColor((prev) =>
-                prev === "transparent" ? `${color}22` : "transparent",
-              )
+              setOpenMenu((prev) => (prev === "color" ? null : "color"))
             }
-            className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
-              fillColor !== "transparent"
-                ? "border-primary bg-accent text-accent-foreground"
-                : "border-border hover:bg-muted"
-            }`}
+            className="inline-flex size-6 items-center justify-center rounded-full border border-border bg-background shadow-xs hover:bg-muted"
+            style={{
+              boxShadow: `inset 0 0 0 2px ${color}`,
+            }}
           >
-            {fillColor !== "transparent"
-              ? "Com preenchimento"
-              : "Sem preenchimento"}
+            <Palette className="size-3 text-foreground" />
           </button>
-        )}
 
-        <span className="h-5 w-px bg-border" />
+          {openMenu === "color" ? (
+            <div className="absolute top-full left-0 z-40 mt-2 w-56 rounded-xl border border-border bg-popover p-3 shadow-xl">
+              <p className="mb-2 text-xs font-semibold text-foreground">
+                Paleta de cores
+              </p>
+              <div className="grid grid-cols-6 gap-2">
+                {EXTENDED_COLORS.map((swatch) => (
+                  <button
+                    key={swatch}
+                    type="button"
+                    aria-label={`Selecionar cor ${swatch}`}
+                    onClick={() => {
+                      setColor(swatch);
+                      setOpenMenu(null);
+                    }}
+                    className={`size-6 rounded-full border transition-transform ${
+                      color.toLowerCase() === swatch
+                        ? "scale-110 border-foreground ring-2 ring-ring/40"
+                        : "border-border/80"
+                    }`}
+                    style={{ backgroundColor: swatch }}
+                  />
+                ))}
+              </div>
+              <div className="mt-3 flex items-center gap-2 border-t border-border pt-2.5">
+                <label
+                  htmlFor="custom-hex-color"
+                  className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border shadow-xs"
+                  style={{ backgroundColor: color }}
+                  title="Escolher cor livre"
+                >
+                  <input
+                    id="custom-hex-color"
+                    type="color"
+                    value={color}
+                    onChange={(e) => setColor(e.target.value)}
+                    className="sr-only"
+                  />
+                </label>
+                <Input
+                  value={color}
+                  onChange={(e) => setColor(e.target.value)}
+                  className="h-7 font-mono text-xs"
+                  maxLength={7}
+                  aria-label="Código hexadecimal da cor"
+                />
+              </div>
+            </div>
+          ) : null}
+        </div>
 
         {/* Paper style */}
         <select
           aria-label="Tipo de papel"
-          value={doc.paper}
+          value={paper}
           onChange={(e) => {
-            setDoc((prev) => ({
-              ...prev,
-              paper: e.target.value as PaperStyle,
-            }));
+            setPaper(e.target.value as PaperStyle);
             setSaveState("dirty");
           }}
           className="h-7 rounded-md border border-border bg-background px-2 text-xs"
@@ -543,10 +982,27 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
           }`}
         >
           <PenLine className="size-3.5" />
-          Só caneta
+          <span className="hidden sm:inline">Só caneta</span>
         </button>
 
-        <div className="ml-auto flex items-center gap-1">
+        {/* Add page */}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-7 px-2 text-xs"
+          onClick={handleAddPage}
+          title="Adicionar nova página"
+        >
+          <FilePlus2 className="size-3.5" />
+          <span className="hidden sm:inline">Página</span>
+          <span className="text-[11px] text-muted-foreground">
+            ({pages.length})
+          </span>
+        </Button>
+
+        {/* Right actions: Undo/Redo, Zoom (no zoom-out below 100%), Clear */}
+        <div className="ml-auto flex items-center gap-0.5">
           <Button
             type="button"
             variant="ghost"
@@ -577,18 +1033,19 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
             variant="ghost"
             size="icon"
             className="size-7"
+            disabled={zoom <= MIN_ZOOM + 0.001}
             onClick={() =>
-              setZoom((z) => Math.max(0.35, Number((z - 0.15).toFixed(2))))
+              setZoom((z) => Math.max(MIN_ZOOM, Number((z - 0.2).toFixed(2))))
             }
-            title="Reduzir zoom"
+            title="Reduzir zoom (mínimo 100%)"
           >
             <ZoomOut className="size-4" />
           </Button>
           <button
             type="button"
             onClick={() => canvasRef.current?.resetView()}
-            className="min-w-[44px] rounded px-1 py-0.5 text-center text-xs text-muted-foreground hover:bg-muted"
-            title="Resetar visualização"
+            className="min-w-[42px] rounded px-1 py-0.5 text-center text-xs text-muted-foreground hover:bg-muted"
+            title="Voltar para 100%"
           >
             {Math.round(zoom * 100)}%
           </button>
@@ -597,8 +1054,9 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
             variant="ghost"
             size="icon"
             className="size-7"
+            disabled={zoom >= MAX_ZOOM - 0.001}
             onClick={() =>
-              setZoom((z) => Math.min(3, Number((z + 0.15).toFixed(2))))
+              setZoom((z) => Math.min(MAX_ZOOM, Number((z + 0.2).toFixed(2))))
             }
             title="Aumentar zoom"
           >
@@ -611,8 +1069,8 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
             size="icon"
             className="size-7"
             onClick={handleClearCanvas}
-            title="Limpar quadro"
-            disabled={doc.elements.length === 0}
+            title="Limpar páginas"
+            disabled={!pages.some((p) => p.elements.length > 0)}
           >
             <RotateCcw className="size-3.5" />
           </Button>
@@ -623,17 +1081,26 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
       <div className="relative flex-1 overflow-hidden">
         <WhiteboardCanvas
           ref={canvasRef}
-          doc={doc}
+          pages={pages}
+          paper={paper}
+          backgroundColor={backgroundColor}
           tool={tool}
+          penTip={penTip}
+          penOpacity={penOpacity}
+          highlighterTip={highlighterTip}
+          highlighterOpacity={highlighterOpacity}
+          eraserMode={eraserMode}
+          eraserSize={eraserSize}
+          eraseHighlighterOnly={eraseHighlighterOnly}
           color={color}
-          fillColor={fillColor}
+          fillColor="transparent"
           strokeWidth={strokeWidth}
           penOnly={penOnly}
           zoom={zoom}
           onZoomChange={setZoom}
           selectedId={selectedId}
           onSelectId={setSelectedId}
-          onCommitElements={commitElements}
+          onCommitPages={commitPages}
           onAutoSwitchSelect={() => setTool("select")}
         />
       </div>

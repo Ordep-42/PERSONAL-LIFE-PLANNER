@@ -15,6 +15,13 @@
       "when": 1798502431113,
       "tag": "0001_skinny_cloak",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798508111279,
+      "tag": "0002_massive_true_believers",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,11 @@
 export type PaperStyle = "blank" | "lined" | "grid" | "dotted";
 
+export type PenTip = "ballpoint" | "fountain" | "brush" | "calligraphy";
+
+export type HighlighterTip = "flat" | "round";
+
+export type EraserMode = "stroke" | "area";
+
 export type CanvasTool =
   | "select"
   | "pen"
@@ -7,7 +13,7 @@ export type CanvasTool =
   | "eraser"
   | "rect"
   | "ellipse"
-  | "line"
+  | "triangle"
   | "arrow"
   | "text";
 
@@ -25,14 +31,22 @@ export type BaseElement = {
 export type FreehandElement = BaseElement & {
   type: "freehand";
   tool: "pen" | "highlighter";
+  tip?: PenTip | HighlighterTip;
   points: StrokePoint[];
   color: string;
   size: number;
   opacity: number;
 };
 
+export type EraserAreaElement = BaseElement & {
+  type: "eraser_area";
+  points: StrokePoint[];
+  size: number;
+  target?: "all" | "highlighter";
+};
+
 export type ShapeElement = BaseElement & {
-  type: "rect" | "ellipse";
+  type: "rect" | "ellipse" | "triangle";
   width: number;
   height: number;
   stroke: string;
@@ -62,23 +76,58 @@ export type TextElement = BaseElement & {
 };
 
 export type CanvasElement =
-  FreehandElement | ShapeElement | LinearElement | TextElement;
+  | FreehandElement
+  | EraserAreaElement
+  | ShapeElement
+  | LinearElement
+  | TextElement;
+
+export type CanvasPage = {
+  id: string;
+  elements: CanvasElement[];
+};
 
 export type CanvasDocument = {
   version: 1;
   paper: PaperStyle;
   backgroundColor: string;
   elements: CanvasElement[];
+  pages?: CanvasPage[];
 };
+
+/**
+ * Samsung Tab S9 FE aspect ratio (2304 x 1440 = 16:10).
+ * In portrait notebook orientation that is 10:16 -> 800 x 1280 logical units.
+ */
+export const PAGE_WIDTH = 800;
+export const PAGE_HEIGHT = 1280;
+export const PAGE_GAP = 32;
+
+export const INBOX_NOTEBOOK = "Caixa de entrada";
+
+export function createDefaultPage(id = "page-1"): CanvasPage {
+  return { id, elements: [] };
+}
 
 export const DEFAULT_CANVAS_DOCUMENT: CanvasDocument = {
   version: 1,
   paper: "lined",
   backgroundColor: "#fffdf9",
   elements: [],
+  pages: [createDefaultPage()],
 };
 
-export const INBOX_NOTEBOOK = "Caixa de entrada";
+export function getDocumentPages(
+  doc: CanvasDocument | null | undefined,
+): CanvasPage[] {
+  if (!doc) {
+    return [createDefaultPage()];
+  }
+  if (doc.pages && doc.pages.length > 0) {
+    return doc.pages;
+  }
+  return [{ id: "page-1", elements: doc.elements ?? [] }];
+}
 
 export function extractTextFromCanvas(
   doc: CanvasDocument | null | undefined,
@@ -86,9 +135,24 @@ export function extractTextFromCanvas(
   if (!doc) {
     return "";
   }
-  return doc.elements
+  const pages = getDocumentPages(doc);
+  return pages
+    .flatMap((page) => page.elements)
     .filter((el): el is TextElement => el.type === "text")
     .map((el) => el.text.trim())
     .filter(Boolean)
     .join("\n");
+}
+
+export function countCanvasElements(
+  doc: CanvasDocument | null | undefined,
+): number {
+  if (!doc) {
+    return 0;
+  }
+  return getDocumentPages(doc).reduce(
+    (sum, page) =>
+      sum + page.elements.filter((el) => el.type !== "eraser_area").length,
+    0,
+  );
 }

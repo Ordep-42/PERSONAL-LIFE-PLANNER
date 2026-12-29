@@ -7,6 +7,7 @@ import {
   AlignLeft,
   AlignRight,
   Bold,
+  Check,
   Italic,
   Underline,
 } from "lucide-react";
@@ -23,6 +24,7 @@ import {
   Arrow,
   Circle,
   Ellipse,
+  Group,
   Layer,
   Line,
   Path,
@@ -33,16 +35,30 @@ import {
 } from "react-konva";
 
 import { buildStrokePath, createElementId } from "@/modules/canvas/freehand";
-import type {
-  CanvasDocument,
-  CanvasElement,
-  CanvasTool,
-  FreehandElement,
-  LinearElement,
-  PaperStyle,
-  ShapeElement,
-  TextElement,
+import {
+  recognizeHeldShape,
+  recognizeStraightLinePoints,
+} from "@/modules/canvas/shape-recognition";
+import {
+  type CanvasElement,
+  type CanvasPage,
+  type CanvasTool,
+  type EraserAreaElement,
+  type EraserMode,
+  type FreehandElement,
+  type HighlighterTip,
+  type LinearElement,
+  PAGE_GAP,
+  PAGE_HEIGHT,
+  PAGE_WIDTH,
+  type PaperStyle,
+  type PenTip,
+  type ShapeElement,
+  type TextElement,
 } from "@/modules/canvas/types";
+
+export const MIN_ZOOM = 1;
+export const MAX_ZOOM = 3.5;
 
 export type WhiteboardCanvasHandle = {
   exportPng: (fileName: string) => void;
@@ -50,8 +66,17 @@ export type WhiteboardCanvasHandle = {
 };
 
 type WhiteboardCanvasProps = {
-  doc: CanvasDocument;
+  pages: CanvasPage[];
+  paper: PaperStyle;
+  backgroundColor: string;
   tool: CanvasTool;
+  penTip: PenTip;
+  penOpacity: number;
+  highlighterTip: HighlighterTip;
+  highlighterOpacity: number;
+  eraserMode: EraserMode;
+  eraserSize: number;
+  eraseHighlighterOnly: boolean;
   color: string;
   fillColor: string;
   strokeWidth: number;
@@ -60,7 +85,7 @@ type WhiteboardCanvasProps = {
   onZoomChange: (zoom: number) => void;
   selectedId: string | null;
   onSelectId: (id: string | null) => void;
-  onCommitElements: (elements: CanvasElement[]) => void;
+  onCommitPages: (pages: CanvasPage[]) => void;
   onAutoSwitchSelect: () => void;
 };
 
@@ -70,62 +95,92 @@ type ViewportSize = {
 };
 
 type DraftState =
-  | { kind: "freehand"; element: FreehandElement }
-  | { kind: "shape"; element: ShapeElement; startX: number; startY: number }
-  | { kind: "linear"; element: LinearElement; startX: number; startY: number }
+  | { kind: "freehand"; pageIndex: number; element: FreehandElement }
+  | { kind: "eraser_area"; pageIndex: number; element: EraserAreaElement }
+  | {
+      kind: "snapped";
+      pageIndex: number;
+      element: ShapeElement | LinearElement;
+    }
+  | {
+      kind: "shape";
+      pageIndex: number;
+      element: ShapeElement;
+      startX: number;
+      startY: number;
+    }
+  | {
+      kind: "linear";
+      pageIndex: number;
+      element: LinearElement;
+      startX: number;
+      startY: number;
+    }
   | null;
+
+type PinchState = {
+  dist: number;
+  centerX: number;
+  centerY: number;
+  startZoom: number;
+  startPosX: number;
+  startPosY: number;
+};
 
 const PAPER_LINE_COLOR = "#e2ddd3";
 const PAPER_GRID_SPACING = 32;
 const PAPER_LINE_SPACING = 36;
+const HOLD_SNAP_DELAY_MS = 480;
+const HOLD_MOVE_TOLERANCE = 10;
 
-function PaperBackground({
-  paper,
-  backgroundColor,
-  width,
-  height,
-  stagePos,
-  zoom,
-}: {
-  paper: PaperStyle;
-  backgroundColor: string;
-  width: number;
-  height: number;
-  stagePos: { x: number; y: number };
-  zoom: number;
-}) {
-  const startX = -stagePos.x / zoom;
-  const startY = -stagePos.y / zoom;
-  const endX = startX + width / zoom;
-  const endY = startY + height / zoom;
+function getPageTop(pageIndex: number): number {
+  return pageIndex * (PAGE_HEIGHT + PAGE_GAP);
+}
 
-  const nodes = useMemo(() => {
+function getTouchDistance(t1: Touch, t2: Touch): number {
+  return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+}
+
+function getTouchCenter(
+  t1: Touch,
+  t2: Touch,
+  rect: DOMRect,
+): { x: number; y: number } {
+  return {
+    x: (t1.clientX + t2.clientX) / 2 - rect.left,
+    y: (t1.clientY + t2.clientY) / 2 - rect.top,
+  };
+}
+
+function PagePaperLines({ paper }: { paper: PaperStyle }) {
+  const lines = useMemo(() => {
     const out: React.ReactNode[] = [];
     if (paper === "blank") {
       return out;
     }
 
     if (paper === "lined") {
-      const firstY =
-        Math.floor(startY / PAPER_LINE_SPACING) * PAPER_LINE_SPACING;
-      for (let y = firstY; y <= endY; y += PAPER_LINE_SPACING) {
+      for (
+        let y = PAPER_LINE_SPACING * 2;
+        y < PAGE_HEIGHT;
+        y += PAPER_LINE_SPACING
+      ) {
         out.push(
           <Line
             key={`l-${y}`}
-            points={[startX, y, endX, y]}
+            points={[0, y, PAGE_WIDTH, y]}
             stroke={PAPER_LINE_COLOR}
-            strokeWidth={1 / zoom}
+            strokeWidth={1}
             listening={false}
           />,
         );
       }
-      // Subtle notebook margin line
       out.push(
         <Line
           key="margin"
-          points={[72, startY, 72, endY]}
+          points={[72, 0, 72, PAGE_HEIGHT]}
           stroke="#e8c8c8"
-          strokeWidth={1.2 / zoom}
+          strokeWidth={1.25}
           listening={false}
         />,
       );
@@ -133,28 +188,32 @@ function PaperBackground({
     }
 
     if (paper === "grid") {
-      const firstX =
-        Math.floor(startX / PAPER_GRID_SPACING) * PAPER_GRID_SPACING;
-      const firstY =
-        Math.floor(startY / PAPER_GRID_SPACING) * PAPER_GRID_SPACING;
-      for (let x = firstX; x <= endX; x += PAPER_GRID_SPACING) {
+      for (
+        let x = PAPER_GRID_SPACING;
+        x < PAGE_WIDTH;
+        x += PAPER_GRID_SPACING
+      ) {
         out.push(
           <Line
             key={`vx-${x}`}
-            points={[x, startY, x, endY]}
+            points={[x, 0, x, PAGE_HEIGHT]}
             stroke={PAPER_LINE_COLOR}
-            strokeWidth={1 / zoom}
+            strokeWidth={1}
             listening={false}
           />,
         );
       }
-      for (let y = firstY; y <= endY; y += PAPER_GRID_SPACING) {
+      for (
+        let y = PAPER_GRID_SPACING;
+        y < PAGE_HEIGHT;
+        y += PAPER_GRID_SPACING
+      ) {
         out.push(
           <Line
             key={`hy-${y}`}
-            points={[startX, y, endX, y]}
+            points={[0, y, PAGE_WIDTH, y]}
             stroke={PAPER_LINE_COLOR}
-            strokeWidth={1 / zoom}
+            strokeWidth={1}
             listening={false}
           />,
         );
@@ -162,42 +221,29 @@ function PaperBackground({
       return out;
     }
 
-    // Dotted paper (cap count to avoid excessive nodes on extreme zoom-out)
-    const step = zoom < 0.45 ? PAPER_GRID_SPACING * 2 : PAPER_GRID_SPACING;
-    const firstX = Math.floor(startX / step) * step;
-    const firstY = Math.floor(startY / step) * step;
-    let count = 0;
-    for (let x = firstX; x <= endX && count < 4000; x += step) {
-      for (let y = firstY; y <= endY && count < 4000; y += step) {
+    // Dotted paper
+    for (let x = PAPER_GRID_SPACING; x < PAGE_WIDTH; x += PAPER_GRID_SPACING) {
+      for (
+        let y = PAPER_GRID_SPACING;
+        y < PAGE_HEIGHT;
+        y += PAPER_GRID_SPACING
+      ) {
         out.push(
           <Circle
             key={`d-${x}-${y}`}
             x={x}
             y={y}
-            radius={1.4 / zoom}
+            radius={1.5}
             fill="#cbc5b8"
             listening={false}
           />,
         );
-        count++;
       }
     }
     return out;
-  }, [paper, startX, startY, endX, endY, zoom]);
+  }, [paper]);
 
-  return (
-    <Layer listening={false}>
-      <Rect
-        x={startX}
-        y={startY}
-        width={endX - startX}
-        height={endY - startY}
-        fill={backgroundColor}
-        listening={false}
-      />
-      {nodes}
-    </Layer>
-  );
+  return <>{lines}</>;
 }
 
 export const WhiteboardCanvas = forwardRef<
@@ -205,8 +251,17 @@ export const WhiteboardCanvas = forwardRef<
   WhiteboardCanvasProps
 >(function WhiteboardCanvas(
   {
-    doc,
+    pages,
+    paper,
+    backgroundColor,
     tool,
+    penTip,
+    penOpacity,
+    highlighterTip,
+    highlighterOpacity,
+    eraserMode,
+    eraserSize,
+    eraseHighlighterOnly,
     color,
     fillColor,
     strokeWidth,
@@ -215,7 +270,7 @@ export const WhiteboardCanvas = forwardRef<
     onZoomChange,
     selectedId,
     onSelectId,
-    onCommitElements,
+    onCommitPages,
     onAutoSwitchSelect,
   },
   ref,
@@ -224,8 +279,11 @@ export const WhiteboardCanvas = forwardRef<
   const stageRef = useRef<Konva.Stage | null>(null);
   const transformerRef = useRef<Konva.Transformer | null>(null);
   const shapeRefs = useRef<Map<string, Konva.Node>>(new Map());
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
   const isDrawingRef = useRef(false);
   const isPanningRef = useRef(false);
+  const pinchRef = useRef<PinchState | null>(null);
   const panStartRef = useRef<{
     x: number;
     y: number;
@@ -234,15 +292,73 @@ export const WhiteboardCanvas = forwardRef<
   } | null>(null);
   const erasedInDragRef = useRef<Set<string>>(new Set());
 
+  // Hold-to-snap shape recognition refs
+  const holdTimerRef = useRef<number | null>(null);
+  const lastHoldPosRef = useRef<{ x: number; y: number } | null>(null);
+  const draftRef = useRef<DraftState>(null);
+
+  // Prevent immediate blur when opening text box on touch/click
+  const textOpenedAtRef = useRef<number>(0);
+
   const [size, setSize] = useState<ViewportSize>({ width: 800, height: 600 });
-  const [stagePos, setStagePos] = useState({ x: 0, y: 0 });
+  const [stagePos, setStagePos] = useState({ x: 0, y: 16 });
   const [draft, setDraft] = useState<DraftState>(null);
-  const [editingTextId, setEditingTextId] = useState<string | null>(null);
+  const [editingText, setEditingText] = useState<{
+    pageIndex: number;
+    id: string;
+  } | null>(null);
   const [editingValue, setEditingValue] = useState("");
   const [isSpacePressed, setIsSpacePressed] = useState(false);
+  const [eraserCursor, setEraserCursor] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
 
-  const elementsRef = useRef(doc.elements);
-  elementsRef.current = doc.elements;
+  draftRef.current = draft;
+
+  const pagesRef = useRef(pages);
+  pagesRef.current = pages;
+
+  // Base fit scale so 100% zoom fills the container width cleanly (with subtle side padding)
+  const horizontalPadding = size.width < 640 ? 16 : 48;
+  const fitScale = Math.min(
+    1.15,
+    Math.max(0.35, (size.width - horizontalPadding) / PAGE_WIDTH),
+  );
+  const effectiveScale = fitScale * zoom;
+  const totalCanvasHeight =
+    pages.length * PAGE_HEIGHT + Math.max(0, pages.length - 1) * PAGE_GAP;
+
+  const clampPos = useCallback(
+    (x: number, y: number, scale: number) => {
+      const scaledW = PAGE_WIDTH * scale;
+      const scaledH = totalCanvasHeight * scale;
+      const topPad = 16;
+      const bottomPad = 120;
+
+      // Center horizontally when page is narrower than viewport; otherwise clamp within edges
+      let nextX: number;
+      if (scaledW <= size.width) {
+        nextX = (size.width - scaledW) / 2;
+      } else {
+        const minX = size.width - scaledW - 16;
+        const maxX = 16;
+        nextX = Math.min(maxX, Math.max(minX, x));
+      }
+
+      const minY = Math.min(topPad, size.height - scaledH - bottomPad);
+      const maxY = topPad;
+      const nextY = Math.min(maxY, Math.max(minY, y));
+
+      return { x: nextX, y: nextY };
+    },
+    [size.width, size.height, totalCanvasHeight],
+  );
+
+  // Re-center horizontally when viewport or zoom changes
+  useEffect(() => {
+    setStagePos((prev) => clampPos(prev.x, prev.y, effectiveScale));
+  }, [clampPos, effectiveScale]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -251,7 +367,7 @@ export const WhiteboardCanvas = forwardRef<
     }
     const update = () => {
       setSize({
-        width: Math.max(320, el.clientWidth),
+        width: Math.max(280, el.clientWidth),
         height: Math.max(320, el.clientHeight),
       });
     };
@@ -261,28 +377,129 @@ export const WhiteboardCanvas = forwardRef<
     return () => observer.disconnect();
   }, []);
 
+  const clearHoldTimer = useCallback(() => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => clearHoldTimer();
+  }, [clearHoldTimer]);
+
+  const scheduleHoldSnap = useCallback(
+    (localX: number, localY: number) => {
+      clearHoldTimer();
+      lastHoldPosRef.current = { x: localX, y: localY };
+      holdTimerRef.current = window.setTimeout(() => {
+        const current = draftRef.current;
+        if (!current || current.kind !== "freehand") {
+          return;
+        }
+        if (current.element.tool === "highlighter") {
+          const straightPoints = recognizeStraightLinePoints(
+            current.element.points,
+          );
+          if (straightPoints) {
+            try {
+              navigator.vibrate?.(15);
+            } catch {
+              // ignore unsupported vibration API
+            }
+            setDraft({
+              kind: "freehand",
+              pageIndex: current.pageIndex,
+              element: {
+                ...current.element,
+                points: straightPoints,
+              },
+            });
+          }
+          return;
+        }
+        const snapped = recognizeHeldShape(
+          current.element.points,
+          current.element.color,
+          current.element.size,
+        );
+        if (snapped) {
+          try {
+            navigator.vibrate?.(15);
+          } catch {
+            // ignore unsupported vibration API
+          }
+          setDraft({
+            kind: "snapped",
+            pageIndex: current.pageIndex,
+            element: snapped,
+          });
+        }
+      }, HOLD_SNAP_DELAY_MS);
+    },
+    [clearHoldTimer],
+  );
+
+  const deleteElementById = useCallback(
+    (id: string) => {
+      const next = pagesRef.current.map((page) => ({
+        ...page,
+        elements: page.elements.filter((el) => el.id !== id),
+      }));
+      onCommitPages(next);
+    },
+    [onCommitPages],
+  );
+
+  const updateElement = useCallback(
+    (pageIndex: number, id: string, patch: Partial<CanvasElement>) => {
+      const next = pagesRef.current.map((page, idx) =>
+        idx === pageIndex
+          ? {
+              ...page,
+              elements: page.elements.map((el) =>
+                el.id === id ? ({ ...el, ...patch } as CanvasElement) : el,
+              ),
+            }
+          : page,
+      );
+      onCommitPages(next);
+    },
+    [onCommitPages],
+  );
+
+  const appendElementToPage = useCallback(
+    (pageIndex: number, element: CanvasElement) => {
+      const next = pagesRef.current.map((page, idx) =>
+        idx === pageIndex
+          ? { ...page, elements: [...page.elements, element] }
+          : page,
+      );
+      onCommitPages(next);
+    },
+    [onCommitPages],
+  );
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === "Space" && !editingTextId) {
+      if (e.code === "Space" && !editingText) {
         setIsSpacePressed(true);
       }
       if (
         (e.key === "Delete" || e.key === "Backspace") &&
         selectedId &&
-        !editingTextId
+        !editingText
       ) {
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
           return;
         }
         e.preventDefault();
-        onCommitElements(
-          elementsRef.current.filter((item) => item.id !== selectedId),
-        );
+        deleteElementById(selectedId);
         onSelectId(null);
       }
       if (e.key === "Escape") {
-        setEditingTextId(null);
+        setEditingText(null);
         onSelectId(null);
       }
     };
@@ -298,14 +515,14 @@ export const WhiteboardCanvas = forwardRef<
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [selectedId, editingTextId, onCommitElements, onSelectId]);
+  }, [selectedId, editingText, deleteElementById, onSelectId]);
 
   useEffect(() => {
     const tr = transformerRef.current;
     if (!tr) {
       return;
     }
-    if (!selectedId || tool !== "select" || editingTextId) {
+    if (!selectedId || tool !== "select" || editingText) {
       tr.nodes([]);
       tr.getLayer()?.batchDraw();
       return;
@@ -317,7 +534,18 @@ export const WhiteboardCanvas = forwardRef<
     } else {
       tr.nodes([]);
     }
-  }, [selectedId, tool, doc.elements, editingTextId]);
+  }, [selectedId, tool, pages, editingText]);
+
+  // Focus textarea reliably after React commits it
+  useEffect(() => {
+    if (!editingText) {
+      return;
+    }
+    const raf = window.requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [editingText]);
 
   useImperativeHandle(ref, () => ({
     exportPng(fileName: string) {
@@ -325,40 +553,62 @@ export const WhiteboardCanvas = forwardRef<
       if (!stage) {
         return;
       }
-      const prevSelected = selectedId;
       transformerRef.current?.nodes([]);
-      const uri = stage.toDataURL({ pixelRatio: 2 });
+      const uri = stage.toDataURL({
+        x: stagePos.x,
+        y: stagePos.y,
+        width: PAGE_WIDTH * effectiveScale,
+        height: totalCanvasHeight * effectiveScale,
+        pixelRatio: Math.max(1.5, 2 / effectiveScale),
+      });
       const link = document.createElement("a");
       link.download = `${fileName.replace(/[^a-z0-9-_]+/gi, "-").toLowerCase() || "nota"}.png`;
       link.href = uri;
       link.click();
-      if (prevSelected) {
-        const node = shapeRefs.current.get(prevSelected);
+      if (selectedId) {
+        const node = shapeRefs.current.get(selectedId);
         if (node) {
           transformerRef.current?.nodes([node]);
         }
       }
     },
     resetView() {
-      setStagePos({ x: 0, y: 0 });
-      onZoomChange(1);
+      onZoomChange(MIN_ZOOM);
+      setStagePos(clampPos(0, 16, fitScale));
     },
   }));
 
   const getWorldPointer = useCallback(() => {
     const stage = stageRef.current;
     if (!stage) {
-      return { x: 0, y: 0 };
+      return { x: 0, y: 0, rawX: 0, rawY: 0 };
     }
     const pointer = stage.getPointerPosition();
     if (!pointer) {
-      return { x: 0, y: 0 };
+      return { x: 0, y: 0, rawX: 0, rawY: 0 };
     }
     return {
-      x: (pointer.x - stagePos.x) / zoom,
-      y: (pointer.y - stagePos.y) / zoom,
+      x: (pointer.x - stagePos.x) / effectiveScale,
+      y: (pointer.y - stagePos.y) / effectiveScale,
+      rawX: pointer.x,
+      rawY: pointer.y,
     };
-  }, [stagePos, zoom]);
+  }, [stagePos, effectiveScale]);
+
+  const getPageAtWorldY = useCallback(
+    (worldY: number): { pageIndex: number; localY: number } => {
+      const clampedIdx = Math.min(
+        pagesRef.current.length - 1,
+        Math.max(0, Math.floor(worldY / (PAGE_HEIGHT + PAGE_GAP))),
+      );
+      const localY = Math.min(
+        PAGE_HEIGHT,
+        Math.max(0, worldY - getPageTop(clampedIdx)),
+      );
+      return { pageIndex: clampedIdx, localY };
+    },
+    [],
+  );
 
   const registerRef = useCallback((id: string) => {
     return (node: Konva.Node | null) => {
@@ -370,29 +620,107 @@ export const WhiteboardCanvas = forwardRef<
     };
   }, []);
 
-  const eraseAtTarget = useCallback(
+  const eraseElementAtTarget = useCallback(
     (e: KonvaEventObject<PointerEvent | MouseEvent | TouchEvent>) => {
       const id = e.target.id();
       if (!id || erasedInDragRef.current.has(id)) {
         return;
       }
-      const exists = elementsRef.current.some((el) => el.id === id);
-      if (!exists) {
+      const targetEl = pagesRef.current
+        .flatMap((page) => page.elements)
+        .find((el) => el.id === id && el.type !== "eraser_area");
+      if (!targetEl) {
+        return;
+      }
+      if (
+        eraseHighlighterOnly &&
+        !(targetEl.type === "freehand" && targetEl.tool === "highlighter")
+      ) {
         return;
       }
       erasedInDragRef.current.add(id);
-      onCommitElements(elementsRef.current.filter((el) => el.id !== id));
+      deleteElementById(id);
       if (selectedId === id) {
         onSelectId(null);
       }
     },
-    [onCommitElements, selectedId, onSelectId],
+    [deleteElementById, eraseHighlighterOnly, selectedId, onSelectId],
   );
 
+  // Touch handlers for two-finger pinch zoom & pan on mobile/tablet
+  const handleTouchStart = (e: KonvaEventObject<TouchEvent>) => {
+    const touches = e.evt.touches;
+    if (touches.length === 2 && containerRef.current) {
+      e.evt.preventDefault();
+      clearHoldTimer();
+      isDrawingRef.current = false;
+      setDraft(null);
+      const t1 = touches[0];
+      const t2 = touches[1];
+      if (!t1 || !t2) {
+        return;
+      }
+      const rect = containerRef.current.getBoundingClientRect();
+      const center = getTouchCenter(t1, t2, rect);
+      pinchRef.current = {
+        dist: Math.max(10, getTouchDistance(t1, t2)),
+        centerX: center.x,
+        centerY: center.y,
+        startZoom: zoom,
+        startPosX: stagePos.x,
+        startPosY: stagePos.y,
+      };
+    }
+  };
+
+  const handleTouchMove = (e: KonvaEventObject<TouchEvent>) => {
+    const touches = e.evt.touches;
+    if (touches.length === 2 && pinchRef.current && containerRef.current) {
+      e.evt.preventDefault();
+      const t1 = touches[0];
+      const t2 = touches[1];
+      if (!t1 || !t2) {
+        return;
+      }
+      const rect = containerRef.current.getBoundingClientRect();
+      const newDist = Math.max(10, getTouchDistance(t1, t2));
+      const newCenter = getTouchCenter(t1, t2, rect);
+      const pinch = pinchRef.current;
+
+      const scaleFactor = newDist / pinch.dist;
+      const nextZoom = Math.min(
+        MAX_ZOOM,
+        Math.max(MIN_ZOOM, pinch.startZoom * scaleFactor),
+      );
+
+      const startScale = fitScale * pinch.startZoom;
+      const nextScale = fitScale * nextZoom;
+
+      const worldX = (pinch.centerX - pinch.startPosX) / startScale;
+      const worldY = (pinch.centerY - pinch.startPosY) / startScale;
+
+      const rawX = newCenter.x - worldX * nextScale;
+      const rawY = newCenter.y - worldY * nextScale;
+
+      onZoomChange(nextZoom);
+      setStagePos(clampPos(rawX, rawY, nextScale));
+    }
+  };
+
+  const handleTouchEnd = (e: KonvaEventObject<TouchEvent>) => {
+    if (e.evt.touches.length < 2) {
+      pinchRef.current = null;
+    }
+  };
+
   const handlePointerDown = (e: KonvaEventObject<PointerEvent>) => {
+    if (pinchRef.current) {
+      return;
+    }
+
     const evt = e.evt;
 
-    // Middle click or Space+click -> pan canvas
+    // Middle click or Space+drag -> pan
     if (evt.button === 1 || isSpacePressed) {
       isPanningRef.current = true;
       panStartRef.current = {
@@ -416,12 +744,15 @@ export const WhiteboardCanvas = forwardRef<
       return;
     }
 
-    if (editingTextId) {
+    if (editingText) {
       return;
     }
 
-    const clickedOnEmpty = e.target === e.target.getStage();
-    const pos = getWorldPointer();
+    const clickedOnEmpty =
+      e.target === e.target.getStage() || e.target.name() === "paper-bg";
+    const world = getWorldPointer();
+    const { pageIndex, localY } = getPageAtWorldY(world.y);
+    const localX = Math.min(PAGE_WIDTH, Math.max(0, world.x));
 
     if (tool === "select") {
       if (clickedOnEmpty) {
@@ -432,21 +763,54 @@ export const WhiteboardCanvas = forwardRef<
 
     if (tool === "eraser") {
       isDrawingRef.current = true;
-      erasedInDragRef.current.clear();
-      eraseAtTarget(e);
+      if (eraserMode === "stroke") {
+        erasedInDragRef.current.clear();
+        eraseElementAtTarget(e);
+      } else {
+        setEraserCursor({ x: world.rawX, y: world.rawY });
+        const element: EraserAreaElement = {
+          id: createElementId("era"),
+          type: "eraser_area",
+          x: 0,
+          y: 0,
+          points: [[localX, localY, 0.5]],
+          size: eraserSize,
+          target: eraseHighlighterOnly ? "highlighter" : "all",
+        };
+        setDraft({ kind: "eraser_area", pageIndex, element });
+      }
       return;
     }
 
     if (tool === "text") {
-      const id = createElementId("txt");
+      // Prevent default so the Stage doesn't steal focus away from the textarea we're about to open
+      evt.preventDefault();
+      const targetPage = pagesRef.current[pageIndex];
+      const existingDocText = targetPage?.elements.find(
+        (el): el is TextElement =>
+          el.type === "text" && el.id.startsWith("doctxt-"),
+      );
+      if (existingDocText) {
+        textOpenedAtRef.current = Date.now();
+        onSelectId(existingDocText.id);
+        setEditingText({ pageIndex, id: existingDocText.id });
+        setEditingValue(
+          existingDocText.text === "Texto" ? "" : existingDocText.text,
+        );
+        onAutoSwitchSelect();
+        return;
+      }
+
+      const id = createElementId("doctxt");
+      const docMarginX = paper === "lined" ? 84 : 48;
       const nextText: TextElement = {
         id,
         type: "text",
-        x: pos.x,
-        y: pos.y,
-        width: 240,
-        text: "Digite aqui...",
-        fontSize: 18,
+        x: docMarginX,
+        y: 64,
+        width: PAGE_WIDTH - docMarginX - 48,
+        text: "Texto",
+        fontSize: 20,
         fontFamily: "Inter, sans-serif",
         fill: color,
         bold: false,
@@ -454,9 +818,10 @@ export const WhiteboardCanvas = forwardRef<
         underline: false,
         align: "left",
       };
-      onCommitElements([...elementsRef.current, nextText]);
+      textOpenedAtRef.current = Date.now();
+      appendElementToPage(pageIndex, nextText);
       onSelectId(id);
-      setEditingTextId(id);
+      setEditingText({ pageIndex, id });
       setEditingValue("");
       onAutoSwitchSelect();
       return;
@@ -470,62 +835,90 @@ export const WhiteboardCanvas = forwardRef<
         id: createElementId(tool === "highlighter" ? "hl" : "pen"),
         type: "freehand",
         tool,
+        tip: tool === "pen" ? penTip : highlighterTip,
         x: 0,
         y: 0,
-        points: [[pos.x, pos.y, pressure]],
+        points: [[localX, localY, pressure]],
         color,
         size: strokeWidth,
-        opacity: tool === "highlighter" ? 0.35 : 1,
+        opacity: tool === "highlighter" ? highlighterOpacity : penOpacity,
       };
-      setDraft({ kind: "freehand", element });
+      setDraft({ kind: "freehand", pageIndex, element });
       onSelectId(null);
+      scheduleHoldSnap(localX, localY);
       return;
     }
 
-    if (tool === "rect" || tool === "ellipse") {
+    if (tool === "rect" || tool === "ellipse" || tool === "triangle") {
       isDrawingRef.current = true;
       const element: ShapeElement = {
         id: createElementId(tool),
         type: tool,
-        x: pos.x,
-        y: pos.y,
+        x: localX,
+        y: localY,
         width: 0,
         height: 0,
         stroke: color,
         fill: fillColor,
         strokeWidth,
       };
-      setDraft({ kind: "shape", element, startX: pos.x, startY: pos.y });
+      setDraft({
+        kind: "shape",
+        pageIndex,
+        element,
+        startX: localX,
+        startY: localY,
+      });
       onSelectId(null);
       return;
     }
 
-    if (tool === "line" || tool === "arrow") {
+    if (tool === "arrow") {
       isDrawingRef.current = true;
       const element: LinearElement = {
-        id: createElementId(tool),
-        type: tool,
+        id: createElementId("arrow"),
+        type: "arrow",
         x: 0,
         y: 0,
-        points: [pos.x, pos.y, pos.x, pos.y],
+        points: [localX, localY, localX, localY],
         stroke: color,
         strokeWidth,
       };
-      setDraft({ kind: "linear", element, startX: pos.x, startY: pos.y });
+      setDraft({
+        kind: "linear",
+        pageIndex,
+        element,
+        startX: localX,
+        startY: localY,
+      });
       onSelectId(null);
     }
   };
 
   const handlePointerMove = (e: KonvaEventObject<PointerEvent>) => {
+    if (pinchRef.current) {
+      return;
+    }
+
     const evt = e.evt;
+    const world = getWorldPointer();
+
+    if (tool === "eraser" && eraserMode === "area") {
+      setEraserCursor({ x: world.rawX, y: world.rawY });
+    } else if (eraserCursor) {
+      setEraserCursor(null);
+    }
 
     if (isPanningRef.current && panStartRef.current) {
       const dx = evt.clientX - panStartRef.current.x;
       const dy = evt.clientY - panStartRef.current.y;
-      setStagePos({
-        x: panStartRef.current.sx + dx,
-        y: panStartRef.current.sy + dy,
-      });
+      setStagePos(
+        clampPos(
+          panStartRef.current.sx + dx,
+          panStartRef.current.sy + dy,
+          effectiveScale,
+        ),
+      );
       return;
     }
 
@@ -533,60 +926,86 @@ export const WhiteboardCanvas = forwardRef<
       return;
     }
 
-    if (tool === "eraser") {
-      eraseAtTarget(e);
+    if (tool === "eraser" && eraserMode === "stroke") {
+      eraseElementAtTarget(e);
       return;
     }
 
-    if (!draft) {
+    const current = draftRef.current;
+    if (!current) {
       return;
     }
 
-    const pos = getWorldPointer();
+    const localX = Math.min(PAGE_WIDTH, Math.max(0, world.x));
+    const localY = Math.min(
+      PAGE_HEIGHT,
+      Math.max(0, world.y - getPageTop(current.pageIndex)),
+    );
 
-    if (draft.kind === "freehand") {
+    if (current.kind === "snapped") {
+      // Allow subtle adjustments? Keep snapped cleanly until pointer up
+      return;
+    }
+
+    if (current.kind === "eraser_area") {
+      setDraft({
+        ...current,
+        element: {
+          ...current.element,
+          points: [...current.element.points, [localX, localY, 0.5]],
+        },
+      });
+      return;
+    }
+
+    if (current.kind === "freehand") {
       const pressure =
         evt.pointerType === "pen" && evt.pressure > 0 ? evt.pressure : 0.5;
+      const lastHold = lastHoldPosRef.current;
+      if (
+        !lastHold ||
+        Math.hypot(localX - lastHold.x, localY - lastHold.y) >
+          HOLD_MOVE_TOLERANCE
+      ) {
+        scheduleHoldSnap(localX, localY);
+      }
       setDraft({
-        kind: "freehand",
+        ...current,
         element: {
-          ...draft.element,
-          points: [...draft.element.points, [pos.x, pos.y, pressure]],
+          ...current.element,
+          points: [...current.element.points, [localX, localY, pressure]],
         },
       });
       return;
     }
 
-    if (draft.kind === "shape") {
-      const x = Math.min(draft.startX, pos.x);
-      const y = Math.min(draft.startY, pos.y);
-      const width = Math.abs(pos.x - draft.startX);
-      const height = Math.abs(pos.y - draft.startY);
+    if (current.kind === "shape") {
+      const x = Math.min(current.startX, localX);
+      const y = Math.min(current.startY, localY);
+      const width = Math.abs(localX - current.startX);
+      const height = Math.abs(localY - current.startY);
       setDraft({
-        ...draft,
-        element: {
-          ...draft.element,
-          x,
-          y,
-          width,
-          height,
-        },
+        ...current,
+        element: { ...current.element, x, y, width, height },
       });
       return;
     }
 
-    if (draft.kind === "linear") {
+    if (current.kind === "linear") {
       setDraft({
-        ...draft,
+        ...current,
         element: {
-          ...draft.element,
-          points: [draft.startX, draft.startY, pos.x, pos.y],
+          ...current.element,
+          points: [current.startX, current.startY, localX, localY],
         },
       });
     }
   };
 
   const handlePointerUp = () => {
+    clearHoldTimer();
+    lastHoldPosRef.current = null;
+
     if (isPanningRef.current) {
       isPanningRef.current = false;
       panStartRef.current = null;
@@ -600,22 +1019,25 @@ export const WhiteboardCanvas = forwardRef<
     isDrawingRef.current = false;
     erasedInDragRef.current.clear();
 
-    if (!draft) {
+    const current = draftRef.current;
+    if (!current) {
       return;
     }
 
-    if (draft.kind === "freehand") {
-      onCommitElements([...elementsRef.current, draft.element]);
-    } else if (draft.kind === "shape") {
-      if (draft.element.width > 4 || draft.element.height > 4) {
-        onCommitElements([...elementsRef.current, draft.element]);
-        onSelectId(draft.element.id);
+    if (current.kind === "freehand" || current.kind === "eraser_area") {
+      appendElementToPage(current.pageIndex, current.element);
+    } else if (current.kind === "snapped") {
+      appendElementToPage(current.pageIndex, current.element);
+    } else if (current.kind === "shape") {
+      if (current.element.width > 4 || current.element.height > 4) {
+        appendElementToPage(current.pageIndex, current.element);
+        onSelectId(current.element.id);
       }
-    } else if (draft.kind === "linear") {
-      const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = draft.element.points;
+    } else if (current.kind === "linear") {
+      const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = current.element.points;
       if (Math.hypot(x2 - x1, y2 - y1) > 4) {
-        onCommitElements([...elementsRef.current, draft.element]);
-        onSelectId(draft.element.id);
+        appendElementToPage(current.pageIndex, current.element);
+        onSelectId(current.element.id);
       }
     }
 
@@ -630,49 +1052,45 @@ export const WhiteboardCanvas = forwardRef<
     }
 
     if (e.evt.ctrlKey || e.evt.metaKey) {
-      const oldScale = zoom;
       const pointer = stage.getPointerPosition();
       if (!pointer) {
         return;
       }
+      const oldZoom = zoom;
+      const oldScale = fitScale * oldZoom;
       const scaleBy = 1.08;
       const direction = e.evt.deltaY > 0 ? -1 : 1;
-      const nextScale = Math.min(
-        3,
-        Math.max(0.35, direction > 0 ? oldScale * scaleBy : oldScale / scaleBy),
+      const nextZoom = Math.min(
+        MAX_ZOOM,
+        Math.max(
+          MIN_ZOOM,
+          direction > 0 ? oldZoom * scaleBy : oldZoom / scaleBy,
+        ),
       );
+      const nextScale = fitScale * nextZoom;
       const mousePointTo = {
         x: (pointer.x - stagePos.x) / oldScale,
         y: (pointer.y - stagePos.y) / oldScale,
       };
-      onZoomChange(nextScale);
-      setStagePos({
-        x: pointer.x - mousePointTo.x * nextScale,
-        y: pointer.y - mousePointTo.y * nextScale,
-      });
+      onZoomChange(nextZoom);
+      setStagePos(
+        clampPos(
+          pointer.x - mousePointTo.x * nextScale,
+          pointer.y - mousePointTo.y * nextScale,
+          nextScale,
+        ),
+      );
       return;
     }
 
-    // Regular wheel pans like a notebook page
-    setStagePos((prev) => ({
-      x: prev.x - e.evt.deltaX,
-      y: prev.y - e.evt.deltaY,
-    }));
-  };
-
-  const updateElement = (id: string, patch: Partial<CanvasElement>) => {
-    onCommitElements(
-      elementsRef.current.map((el) =>
-        el.id === id ? ({ ...el, ...patch } as CanvasElement) : el,
-      ),
+    // Regular scroll pans vertically/horizontally inside page bounds
+    setStagePos((prev) =>
+      clampPos(prev.x - e.evt.deltaX, prev.y - e.evt.deltaY, effectiveScale),
     );
   };
 
-  const handleDragEnd = (id: string, e: KonvaEventObject<DragEvent>) => {
-    updateElement(id, { x: e.target.x(), y: e.target.y() });
-  };
-
   const handleTransformEnd = (
+    pageIndex: number,
     el: CanvasElement,
     e: KonvaEventObject<Event>,
   ) => {
@@ -680,10 +1098,10 @@ export const WhiteboardCanvas = forwardRef<
     const scaleX = node.scaleX();
     const scaleY = node.scaleY();
 
-    if (el.type === "rect" || el.type === "ellipse") {
+    if (el.type === "rect" || el.type === "ellipse" || el.type === "triangle") {
       node.scaleX(1);
       node.scaleY(1);
-      updateElement(el.id, {
+      updateElement(pageIndex, el.id, {
         x: node.x(),
         y: node.y(),
         rotation: node.rotation(),
@@ -696,7 +1114,7 @@ export const WhiteboardCanvas = forwardRef<
     if (el.type === "text") {
       node.scaleX(1);
       node.scaleY(1);
-      updateElement(el.id, {
+      updateElement(pageIndex, el.id, {
         x: node.x(),
         y: node.y(),
         rotation: node.rotation(),
@@ -705,7 +1123,7 @@ export const WhiteboardCanvas = forwardRef<
       return;
     }
 
-    updateElement(el.id, {
+    updateElement(pageIndex, el.id, {
       x: node.x(),
       y: node.y(),
       rotation: node.rotation(),
@@ -714,30 +1132,69 @@ export const WhiteboardCanvas = forwardRef<
     });
   };
 
-  const openTextEditor = (el: TextElement) => {
+  const openTextEditor = (pageIndex: number, el: TextElement) => {
+    textOpenedAtRef.current = Date.now();
     onSelectId(el.id);
-    setEditingTextId(el.id);
-    setEditingValue(el.text === "Digite aqui..." ? "" : el.text);
+    setEditingText({ pageIndex, id: el.id });
+    setEditingValue(el.text === "Texto" ? "" : el.text);
   };
 
-  const commitTextEdit = () => {
-    if (!editingTextId) {
-      return;
-    }
-    const trimmed = editingValue.trimEnd();
-    if (!trimmed) {
-      onCommitElements(
-        elementsRef.current.filter((el) => el.id !== editingTextId),
+  const commitTextEdit = useCallback(
+    (force = false) => {
+      if (!editingText) {
+        return;
+      }
+      if (!force && Date.now() - textOpenedAtRef.current < 180) {
+        return;
+      }
+      const trimmed = editingValue.trimEnd();
+      if (!trimmed) {
+        deleteElementById(editingText.id);
+        onSelectId(null);
+      } else {
+        updateElement(editingText.pageIndex, editingText.id, { text: trimmed });
+      }
+      setEditingText(null);
+    },
+    [editingText, editingValue, deleteElementById, updateElement, onSelectId],
+  );
+
+  const renderElement = (
+    pageIndex: number,
+    el: CanvasElement,
+    isDraft = false,
+  ) => {
+    if (el.type === "eraser_area") {
+      const flatPoints = el.points.flatMap(([x, y]) => [x, y]);
+      if (flatPoints.length < 2) {
+        return null;
+      }
+      const linePoints =
+        flatPoints.length === 2
+          ? [
+              flatPoints[0] ?? 0,
+              flatPoints[1] ?? 0,
+              (flatPoints[0] ?? 0) + 0.01,
+              (flatPoints[1] ?? 0) + 0.01,
+            ]
+          : flatPoints;
+      return (
+        <Line
+          key={el.id}
+          points={linePoints}
+          stroke="#000000"
+          strokeWidth={el.size}
+          lineCap="round"
+          lineJoin="round"
+          listening={false}
+          perfectDrawEnabled={false}
+          globalCompositeOperation="destination-out"
+        />
       );
-      onSelectId(null);
-    } else {
-      updateElement(editingTextId, { text: trimmed });
     }
-    setEditingTextId(null);
-  };
 
-  const renderElement = (el: CanvasElement, isDraft = false) => {
-    const draggable = tool === "select" && !isDraft && editingTextId !== el.id;
+    const draggable =
+      tool === "select" && !isDraft && editingText?.id !== el.id;
     const commonProps = {
       id: el.id,
       x: el.x,
@@ -759,14 +1216,18 @@ export const WhiteboardCanvas = forwardRef<
       },
       onDragEnd: isDraft
         ? undefined
-        : (e: KonvaEventObject<DragEvent>) => handleDragEnd(el.id, e),
+        : (e: KonvaEventObject<DragEvent>) =>
+            updateElement(pageIndex, el.id, {
+              x: e.target.x(),
+              y: e.target.y(),
+            }),
       onTransformEnd: isDraft
         ? undefined
-        : (e: KonvaEventObject<Event>) => handleTransformEnd(el, e),
+        : (e: KonvaEventObject<Event>) => handleTransformEnd(pageIndex, el, e),
     };
 
     if (el.type === "freehand") {
-      const pathData = buildStrokePath(el.points, el.tool, el.size);
+      const pathData = buildStrokePath(el.points, el.tool, el.size, el.tip);
       if (!pathData) {
         return null;
       }
@@ -778,9 +1239,6 @@ export const WhiteboardCanvas = forwardRef<
           fill={el.color}
           opacity={el.opacity}
           hitStrokeWidth={12}
-          globalCompositeOperation={
-            el.tool === "highlighter" ? "multiply" : "source-over"
-          }
         />
       );
     }
@@ -796,6 +1254,21 @@ export const WhiteboardCanvas = forwardRef<
           strokeWidth={el.strokeWidth}
           fill={el.fill === "transparent" ? undefined : el.fill}
           cornerRadius={6}
+        />
+      );
+    }
+
+    if (el.type === "triangle") {
+      return (
+        <Line
+          key={el.id}
+          {...commonProps}
+          closed
+          points={[el.width / 2, 0, el.width, el.height, 0, el.height]}
+          stroke={el.stroke}
+          strokeWidth={el.strokeWidth}
+          lineJoin="round"
+          fill={el.fill === "transparent" ? undefined : el.fill}
         />
       );
     }
@@ -816,7 +1289,7 @@ export const WhiteboardCanvas = forwardRef<
             isDraft
               ? undefined
               : (e: KonvaEventObject<DragEvent>) =>
-                  updateElement(el.id, {
+                  updateElement(pageIndex, el.id, {
                     x: e.target.x() - el.width / 2,
                     y: e.target.y() - el.height / 2,
                   })
@@ -832,7 +1305,7 @@ export const WhiteboardCanvas = forwardRef<
                   node.scaleY(1);
                   const w = Math.max(8, el.width * sx);
                   const h = Math.max(8, el.height * sy);
-                  updateElement(el.id, {
+                  updateElement(pageIndex, el.id, {
                     x: node.x() - w / 2,
                     y: node.y() - h / 2,
                     width: w,
@@ -890,7 +1363,7 @@ export const WhiteboardCanvas = forwardRef<
       <Text
         key={el.id}
         {...commonProps}
-        visible={editingTextId !== el.id}
+        visible={editingText?.id !== el.id}
         text={el.text}
         width={el.width}
         fontSize={el.fontSize}
@@ -901,22 +1374,27 @@ export const WhiteboardCanvas = forwardRef<
         fill={el.fill}
         padding={4}
         lineHeight={1.35}
-        onDblClick={() => openTextEditor(el)}
-        onDblTap={() => openTextEditor(el)}
+        onDblClick={() => openTextEditor(pageIndex, el)}
+        onDblTap={() => openTextEditor(pageIndex, el)}
       />
     );
   };
 
-  const editingText = useMemo(
-    () =>
-      editingTextId
-        ? (doc.elements.find(
-            (el): el is TextElement =>
-              el.id === editingTextId && el.type === "text",
-          ) ?? null)
-        : null,
-    [editingTextId, doc.elements],
-  );
+  const activeTextEl = useMemo(() => {
+    if (!editingText) {
+      return null;
+    }
+    const page = pages[editingText.pageIndex];
+    if (!page) {
+      return null;
+    }
+    return (
+      page.elements.find(
+        (el): el is TextElement =>
+          el.id === editingText.id && el.type === "text",
+      ) ?? null
+    );
+  }, [editingText, pages]);
 
   const cursorClass = isSpacePressed
     ? "cursor-grab active:cursor-grabbing"
@@ -925,14 +1403,17 @@ export const WhiteboardCanvas = forwardRef<
       : tool === "text"
         ? "cursor-text"
         : tool === "eraser"
-          ? "cursor-cell"
+          ? eraserMode === "area"
+            ? "cursor-none"
+            : "cursor-cell"
           : "cursor-crosshair";
 
   return (
     <div
       ref={containerRef}
-      className={`relative h-full w-full overflow-hidden select-none ${cursorClass}`}
+      className={`relative h-full w-full overflow-hidden bg-muted/60 select-none ${cursorClass}`}
       style={{ touchAction: "none" }}
+      onPointerLeave={() => setEraserCursor(null)}
     >
       <Stage
         ref={stageRef}
@@ -940,28 +1421,137 @@ export const WhiteboardCanvas = forwardRef<
         height={size.height}
         x={stagePos.x}
         y={stagePos.y}
-        scaleX={zoom}
-        scaleY={zoom}
+        scaleX={effectiveScale}
+        scaleY={effectiveScale}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
         onWheel={handleWheel}
       >
-        <PaperBackground
-          paper={doc.paper}
-          backgroundColor={doc.backgroundColor}
-          width={size.width}
-          height={size.height}
-          stagePos={stagePos}
-          zoom={zoom}
-        />
-
-        <Layer>
-          {doc.elements.map((el) => renderElement(el))}
-          {draft ? renderElement(draft.element, true) : null}
+        {/* Paper background layer (never erased by area eraser) */}
+        <Layer listening={false}>
+          {pages.map((page, pageIndex) => (
+            <Group key={`paper-${page.id}`} y={getPageTop(pageIndex)}>
+              <Rect
+                name="paper-bg"
+                width={PAGE_WIDTH}
+                height={PAGE_HEIGHT}
+                fill={backgroundColor}
+                cornerRadius={6}
+                shadowColor="rgba(0,0,0,0.12)"
+                shadowBlur={14}
+                shadowOffsetY={4}
+                listening={false}
+              />
+              <Group
+                clipX={0}
+                clipY={0}
+                clipWidth={PAGE_WIDTH}
+                clipHeight={PAGE_HEIGHT}
+              >
+                <PagePaperLines paper={paper} />
+              </Group>
+              <Text
+                text={`${pageIndex + 1} / ${pages.length}`}
+                x={PAGE_WIDTH - 68}
+                y={PAGE_HEIGHT - 28}
+                fontSize={12}
+                fill="#9ca3af"
+                listening={false}
+              />
+            </Group>
+          ))}
         </Layer>
 
+        {/* Highlighter layer (allows highlighter-only area erasing) */}
+        <Layer>
+          {pages.map((page, pageIndex) => (
+            <Group
+              key={`hl-${page.id}`}
+              y={getPageTop(pageIndex)}
+              clipX={0}
+              clipY={0}
+              clipWidth={PAGE_WIDTH}
+              clipHeight={PAGE_HEIGHT}
+            >
+              {page.elements
+                .filter(
+                  (el) =>
+                    (el.type === "freehand" && el.tool === "highlighter") ||
+                    el.type === "eraser_area",
+                )
+                .map((el) => renderElement(pageIndex, el))}
+              {draft &&
+              draft.pageIndex === pageIndex &&
+              ((draft.kind === "freehand" &&
+                draft.element.tool === "highlighter") ||
+                draft.kind === "eraser_area")
+                ? renderElement(pageIndex, draft.element, true)
+                : null}
+            </Group>
+          ))}
+        </Layer>
+
+        {/* Pen & Shapes layer (destination-out applies only when target !== "highlighter") */}
+        <Layer>
+          {pages.map((page, pageIndex) => (
+            <Group
+              key={`ink-${page.id}`}
+              y={getPageTop(pageIndex)}
+              clipX={0}
+              clipY={0}
+              clipWidth={PAGE_WIDTH}
+              clipHeight={PAGE_HEIGHT}
+            >
+              {page.elements
+                .filter(
+                  (el) =>
+                    (el.type === "freehand" && el.tool === "pen") ||
+                    el.type === "rect" ||
+                    el.type === "ellipse" ||
+                    el.type === "triangle" ||
+                    el.type === "line" ||
+                    el.type === "arrow" ||
+                    (el.type === "eraser_area" && el.target !== "highlighter"),
+                )
+                .map((el) => renderElement(pageIndex, el))}
+              {draft &&
+              draft.pageIndex === pageIndex &&
+              ((draft.kind === "freehand" && draft.element.tool === "pen") ||
+                draft.kind === "shape" ||
+                draft.kind === "linear" ||
+                draft.kind === "snapped" ||
+                (draft.kind === "eraser_area" &&
+                  draft.element.target !== "highlighter"))
+                ? renderElement(pageIndex, draft.element, true)
+                : null}
+            </Group>
+          ))}
+        </Layer>
+
+        {/* Rich-Text layer */}
+        <Layer>
+          {pages.map((page, pageIndex) => (
+            <Group
+              key={`txt-${page.id}`}
+              y={getPageTop(pageIndex)}
+              clipX={0}
+              clipY={0}
+              clipWidth={PAGE_WIDTH}
+              clipHeight={PAGE_HEIGHT}
+            >
+              {page.elements
+                .filter((el) => el.type === "text")
+                .map((el) => renderElement(pageIndex, el))}
+            </Group>
+          ))}
+        </Layer>
+
+        {/* Selection transformer layer */}
         <Layer>
           <Transformer
             ref={transformerRef}
@@ -970,7 +1560,7 @@ export const WhiteboardCanvas = forwardRef<
             borderStroke="#31563c"
             anchorStroke="#31563c"
             anchorFill="#ffffff"
-            anchorSize={8}
+            anchorSize={10}
             anchorCornerRadius={2}
             boundBoxFunc={(oldBox, newBox) => {
               if (newBox.width < 12 || newBox.height < 12) {
@@ -982,22 +1572,50 @@ export const WhiteboardCanvas = forwardRef<
         </Layer>
       </Stage>
 
-      {editingText ? (
+      {/* Area eraser circular cursor preview */}
+      {tool === "eraser" && eraserMode === "area" && eraserCursor ? (
         <div
-          className="absolute z-20 flex flex-col gap-1"
+          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-foreground/70 bg-background/40"
           style={{
-            left: stagePos.x + editingText.x * zoom,
-            top: stagePos.y + editingText.y * zoom,
+            left: eraserCursor.x,
+            top: eraserCursor.y,
+            width: eraserSize * effectiveScale,
+            height: eraserSize * effectiveScale,
           }}
+        />
+      ) : null}
+
+      {/* Floating Rich-Text Editor */}
+      {activeTextEl && editingText ? (
+        <div
+          className="absolute z-30 flex flex-col gap-1.5"
+          style={{
+            left: Math.max(
+              8,
+              Math.min(
+                size.width - 260,
+                stagePos.x + activeTextEl.x * effectiveScale,
+              ),
+            ),
+            top: Math.max(
+              8,
+              stagePos.y +
+                (getPageTop(editingText.pageIndex) + activeTextEl.y) *
+                  effectiveScale,
+            ),
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
         >
-          <div className="flex w-fit items-center gap-0.5 rounded-lg border border-border bg-background/95 p-1 shadow-md backdrop-blur">
+          <div className="flex w-fit flex-wrap items-center gap-0.5 rounded-lg border border-border bg-background/95 p-1 shadow-lg backdrop-blur">
             <button
               type="button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() =>
-                updateElement(editingText.id, { bold: !editingText.bold })
+                updateElement(editingText.pageIndex, activeTextEl.id, {
+                  bold: !activeTextEl.bold,
+                })
               }
-              className={`rounded p-1.5 text-xs hover:bg-muted ${editingText.bold ? "bg-accent text-accent-foreground" : ""}`}
+              className={`rounded p-1.5 hover:bg-muted ${activeTextEl.bold ? "bg-accent text-accent-foreground" : ""}`}
               title="Negrito"
             >
               <Bold className="size-3.5" />
@@ -1006,9 +1624,11 @@ export const WhiteboardCanvas = forwardRef<
               type="button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() =>
-                updateElement(editingText.id, { italic: !editingText.italic })
+                updateElement(editingText.pageIndex, activeTextEl.id, {
+                  italic: !activeTextEl.italic,
+                })
               }
-              className={`rounded p-1.5 text-xs hover:bg-muted ${editingText.italic ? "bg-accent text-accent-foreground" : ""}`}
+              className={`rounded p-1.5 hover:bg-muted ${activeTextEl.italic ? "bg-accent text-accent-foreground" : ""}`}
               title="Itálico"
             >
               <Italic className="size-3.5" />
@@ -1017,30 +1637,38 @@ export const WhiteboardCanvas = forwardRef<
               type="button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() =>
-                updateElement(editingText.id, {
-                  underline: !editingText.underline,
+                updateElement(editingText.pageIndex, activeTextEl.id, {
+                  underline: !activeTextEl.underline,
                 })
               }
-              className={`rounded p-1.5 text-xs hover:bg-muted ${editingText.underline ? "bg-accent text-accent-foreground" : ""}`}
+              className={`rounded p-1.5 hover:bg-muted ${activeTextEl.underline ? "bg-accent text-accent-foreground" : ""}`}
               title="Sublinhado"
             >
               <Underline className="size-3.5" />
             </button>
-            <span className="mx-1 h-4 w-px bg-border" />
+            <span className="mx-0.5 h-4 w-px bg-border" />
             <button
               type="button"
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => updateElement(editingText.id, { align: "left" })}
-              className={`rounded p-1.5 hover:bg-muted ${editingText.align === "left" ? "bg-accent text-accent-foreground" : ""}`}
-              title="Alinhar à esquerda"
+              onClick={() =>
+                updateElement(editingText.pageIndex, activeTextEl.id, {
+                  align: "left",
+                })
+              }
+              className={`rounded p-1.5 hover:bg-muted ${activeTextEl.align === "left" ? "bg-accent text-accent-foreground" : ""}`}
+              title="Esquerda"
             >
               <AlignLeft className="size-3.5" />
             </button>
             <button
               type="button"
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => updateElement(editingText.id, { align: "center" })}
-              className={`rounded p-1.5 hover:bg-muted ${editingText.align === "center" ? "bg-accent text-accent-foreground" : ""}`}
+              onClick={() =>
+                updateElement(editingText.pageIndex, activeTextEl.id, {
+                  align: "center",
+                })
+              }
+              className={`rounded p-1.5 hover:bg-muted ${activeTextEl.align === "center" ? "bg-accent text-accent-foreground" : ""}`}
               title="Centralizar"
             >
               <AlignCenter className="size-3.5" />
@@ -1048,59 +1676,63 @@ export const WhiteboardCanvas = forwardRef<
             <button
               type="button"
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => updateElement(editingText.id, { align: "right" })}
-              className={`rounded p-1.5 hover:bg-muted ${editingText.align === "right" ? "bg-accent text-accent-foreground" : ""}`}
-              title="Alinhar à direita"
+              onClick={() =>
+                updateElement(editingText.pageIndex, activeTextEl.id, {
+                  align: "right",
+                })
+              }
+              className={`rounded p-1.5 hover:bg-muted ${activeTextEl.align === "right" ? "bg-accent text-accent-foreground" : ""}`}
+              title="Direita"
             >
               <AlignRight className="size-3.5" />
             </button>
-            <span className="mx-1 h-4 w-px bg-border" />
+            <span className="mx-0.5 h-4 w-px bg-border" />
             <select
               aria-label="Tamanho da fonte"
-              value={editingText.fontSize}
-              onMouseDown={(e) => e.stopPropagation()}
+              value={activeTextEl.fontSize}
               onChange={(e) =>
-                updateElement(editingText.id, {
+                updateElement(editingText.pageIndex, activeTextEl.id, {
                   fontSize: Number(e.target.value),
                 })
               }
-              className="h-7 rounded border border-border bg-background px-1.5 text-xs"
+              className="h-7 rounded border border-border bg-background px-1 text-xs"
             >
-              {[12, 14, 16, 18, 22, 28, 36, 48].map((sz) => (
+              {[14, 16, 18, 20, 24, 28, 36, 48].map((sz) => (
                 <option key={sz} value={sz}>
-                  {sz}px
+                  {sz}
                 </option>
               ))}
             </select>
-            <input
-              type="color"
-              aria-label="Cor do texto"
-              value={editingText.fill}
-              onChange={(e) =>
-                updateElement(editingText.id, { fill: e.target.value })
-              }
-              className="h-6 w-6 cursor-pointer rounded border border-border bg-transparent p-0"
-            />
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => commitTextEdit(true)}
+              className="ml-0.5 inline-flex h-7 items-center gap-1 rounded bg-primary px-2 text-xs font-medium text-primary-foreground hover:opacity-90"
+              title="Concluir texto"
+            >
+              <Check className="size-3.5" />
+              OK
+            </button>
           </div>
           <textarea
-            autoFocus
+            ref={textareaRef}
             value={editingValue}
             onChange={(e) => setEditingValue(e.target.value)}
-            onBlur={commitTextEdit}
+            onBlur={() => commitTextEdit(false)}
             placeholder="Digite seu texto..."
             style={{
-              width: Math.max(180, editingText.width * zoom),
-              minHeight: 72 * zoom,
-              fontSize: editingText.fontSize * zoom,
-              fontFamily: editingText.fontFamily,
-              fontWeight: editingText.bold ? 700 : 400,
-              fontStyle: editingText.italic ? "italic" : "normal",
-              textDecoration: editingText.underline ? "underline" : "none",
-              textAlign: editingText.align,
-              color: editingText.fill,
+              width: Math.max(200, activeTextEl.width * effectiveScale),
+              minHeight: Math.max(72, 72 * effectiveScale),
+              fontSize: Math.max(14, activeTextEl.fontSize * effectiveScale),
+              fontFamily: activeTextEl.fontFamily,
+              fontWeight: activeTextEl.bold ? 700 : 400,
+              fontStyle: activeTextEl.italic ? "italic" : "normal",
+              textDecoration: activeTextEl.underline ? "underline" : "none",
+              textAlign: activeTextEl.align,
+              color: activeTextEl.fill,
               lineHeight: 1.35,
             }}
-            className="resize rounded border border-primary/60 bg-background/85 p-1 outline-none focus:ring-2 focus:ring-primary/30"
+            className="resize rounded-md border-2 border-primary bg-background/95 p-2 shadow-md outline-none"
           />
         </div>
       ) : null}
