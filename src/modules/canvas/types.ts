@@ -7,6 +7,7 @@ export type HighlighterTip = "flat" | "round";
 export type EraserMode = "stroke" | "area";
 
 export type CanvasTool =
+  | "hand"
   | "select"
   | "pen"
   | "highlighter"

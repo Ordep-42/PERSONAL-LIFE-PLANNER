@@ -1,6 +1,6 @@
 "use client";
 
-import type Konva from "konva";
+import Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import {
   AlignCenter,
@@ -9,7 +9,9 @@ import {
   Bold,
   Check,
   Italic,
+  Trash2,
   Underline,
+  X,
 } from "lucide-react";
 import {
   forwardRef,
@@ -80,11 +82,10 @@ type WhiteboardCanvasProps = {
   color: string;
   fillColor: string;
   strokeWidth: number;
-  penOnly: boolean;
   zoom: number;
   onZoomChange: (zoom: number) => void;
-  selectedId: string | null;
-  onSelectId: (id: string | null) => void;
+  selectedIds: string[];
+  onSelectIds: (ids: string[]) => void;
   onCommitPages: (pages: CanvasPage[]) => void;
   onAutoSwitchSelect: () => void;
 };
@@ -265,11 +266,10 @@ export const WhiteboardCanvas = forwardRef<
     color,
     fillColor,
     strokeWidth,
-    penOnly,
     zoom,
     onZoomChange,
-    selectedId,
-    onSelectId,
+    selectedIds,
+    onSelectIds,
     onCommitPages,
     onAutoSwitchSelect,
   },
@@ -309,6 +309,19 @@ export const WhiteboardCanvas = forwardRef<
   } | null>(null);
   const [editingValue, setEditingValue] = useState("");
   const [isSpacePressed, setIsSpacePressed] = useState(false);
+  const [selectionBox, setSelectionBox] = useState<{
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+  } | null>(null);
+  const selectionBoxRef = useRef<{
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+  } | null>(null);
+  selectionBoxRef.current = selectionBox;
   const [eraserCursor, setEraserCursor] = useState<{
     x: number;
     y: number;
@@ -440,15 +453,26 @@ export const WhiteboardCanvas = forwardRef<
     [clearHoldTimer],
   );
 
-  const deleteElementById = useCallback(
-    (id: string) => {
+  const deleteElementsByIds = useCallback(
+    (ids: string[]) => {
+      if (ids.length === 0) {
+        return;
+      }
+      const idSet = new Set(ids);
       const next = pagesRef.current.map((page) => ({
         ...page,
-        elements: page.elements.filter((el) => el.id !== id),
+        elements: page.elements.filter((el) => !idSet.has(el.id)),
       }));
       onCommitPages(next);
     },
     [onCommitPages],
+  );
+
+  const deleteElementById = useCallback(
+    (id: string) => {
+      deleteElementsByIds([id]);
+    },
+    [deleteElementsByIds],
   );
 
   const updateElement = useCallback(
@@ -487,7 +511,7 @@ export const WhiteboardCanvas = forwardRef<
       }
       if (
         (e.key === "Delete" || e.key === "Backspace") &&
-        selectedId &&
+        selectedIds.length > 0 &&
         !editingText
       ) {
         const tag = (e.target as HTMLElement | null)?.tagName;
@@ -495,12 +519,13 @@ export const WhiteboardCanvas = forwardRef<
           return;
         }
         e.preventDefault();
-        deleteElementById(selectedId);
-        onSelectId(null);
+        deleteElementsByIds(selectedIds);
+        onSelectIds([]);
       }
       if (e.key === "Escape") {
         setEditingText(null);
-        onSelectId(null);
+        setSelectionBox(null);
+        onSelectIds([]);
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -515,26 +540,24 @@ export const WhiteboardCanvas = forwardRef<
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [selectedId, editingText, deleteElementById, onSelectId]);
+  }, [selectedIds, editingText, deleteElementsByIds, onSelectIds]);
 
   useEffect(() => {
     const tr = transformerRef.current;
     if (!tr) {
       return;
     }
-    if (!selectedId || tool !== "select" || editingText) {
+    if (selectedIds.length === 0 || tool !== "select" || editingText) {
       tr.nodes([]);
       tr.getLayer()?.batchDraw();
       return;
     }
-    const node = shapeRefs.current.get(selectedId);
-    if (node) {
-      tr.nodes([node]);
-      tr.getLayer()?.batchDraw();
-    } else {
-      tr.nodes([]);
-    }
-  }, [selectedId, tool, pages, editingText]);
+    const nodes = selectedIds
+      .map((id) => shapeRefs.current.get(id))
+      .filter((n): n is Konva.Node => Boolean(n));
+    tr.nodes(nodes);
+    tr.getLayer()?.batchDraw();
+  }, [selectedIds, tool, pages, editingText]);
 
   // Focus textarea reliably after React commits it
   useEffect(() => {
@@ -565,11 +588,11 @@ export const WhiteboardCanvas = forwardRef<
       link.download = `${fileName.replace(/[^a-z0-9-_]+/gi, "-").toLowerCase() || "nota"}.png`;
       link.href = uri;
       link.click();
-      if (selectedId) {
-        const node = shapeRefs.current.get(selectedId);
-        if (node) {
-          transformerRef.current?.nodes([node]);
-        }
+      if (selectedIds.length > 0 && tool === "select") {
+        const nodes = selectedIds
+          .map((id) => shapeRefs.current.get(id))
+          .filter((n): n is Konva.Node => Boolean(n));
+        transformerRef.current?.nodes(nodes);
       }
     },
     resetView() {
@@ -640,11 +663,11 @@ export const WhiteboardCanvas = forwardRef<
       }
       erasedInDragRef.current.add(id);
       deleteElementById(id);
-      if (selectedId === id) {
-        onSelectId(null);
+      if (selectedIds.includes(id)) {
+        onSelectIds(selectedIds.filter((sid) => sid !== id));
       }
     },
-    [deleteElementById, eraseHighlighterOnly, selectedId, onSelectId],
+    [deleteElementById, eraseHighlighterOnly, selectedIds, onSelectIds],
   );
 
   // Touch handlers for two-finger pinch zoom & pan on mobile/tablet
@@ -654,6 +677,9 @@ export const WhiteboardCanvas = forwardRef<
       e.evt.preventDefault();
       clearHoldTimer();
       isDrawingRef.current = false;
+      isPanningRef.current = false;
+      panStartRef.current = null;
+      setSelectionBox(null);
       setDraft(null);
       const t1 = touches[0];
       const t2 = touches[1];
@@ -720,20 +746,8 @@ export const WhiteboardCanvas = forwardRef<
 
     const evt = e.evt;
 
-    // Middle click or Space+drag -> pan
-    if (evt.button === 1 || isSpacePressed) {
-      isPanningRef.current = true;
-      panStartRef.current = {
-        x: evt.clientX,
-        y: evt.clientY,
-        sx: stagePos.x,
-        sy: stagePos.y,
-      };
-      return;
-    }
-
-    // Palm rejection / S-Pen only mode: touch pans instead of drawing
-    if (penOnly && evt.pointerType === "touch" && tool !== "select") {
+    // Hand tool, middle click, or Space+drag -> pan only (never mutate note)
+    if (tool === "hand" || evt.button === 1 || isSpacePressed) {
       isPanningRef.current = true;
       panStartRef.current = {
         x: evt.clientX,
@@ -750,13 +764,21 @@ export const WhiteboardCanvas = forwardRef<
 
     const clickedOnEmpty =
       e.target === e.target.getStage() || e.target.name() === "paper-bg";
+    const clickedOnTransformer =
+      e.target.getParent()?.className === "Transformer";
     const world = getWorldPointer();
     const { pageIndex, localY } = getPageAtWorldY(world.y);
     const localX = Math.min(PAGE_WIDTH, Math.max(0, world.x));
 
     if (tool === "select") {
+      if (clickedOnTransformer) {
+        return;
+      }
       if (clickedOnEmpty) {
-        onSelectId(null);
+        onSelectIds([]);
+        const box = { x1: world.x, y1: world.y, x2: world.x, y2: world.y };
+        selectionBoxRef.current = box;
+        setSelectionBox(box);
       }
       return;
     }
@@ -792,7 +814,7 @@ export const WhiteboardCanvas = forwardRef<
       );
       if (existingDocText) {
         textOpenedAtRef.current = Date.now();
-        onSelectId(existingDocText.id);
+        onSelectIds([existingDocText.id]);
         setEditingText({ pageIndex, id: existingDocText.id });
         setEditingValue(
           existingDocText.text === "Texto" ? "" : existingDocText.text,
@@ -820,7 +842,7 @@ export const WhiteboardCanvas = forwardRef<
       };
       textOpenedAtRef.current = Date.now();
       appendElementToPage(pageIndex, nextText);
-      onSelectId(id);
+      onSelectIds([id]);
       setEditingText({ pageIndex, id });
       setEditingValue("");
       onAutoSwitchSelect();
@@ -844,7 +866,7 @@ export const WhiteboardCanvas = forwardRef<
         opacity: tool === "highlighter" ? highlighterOpacity : penOpacity,
       };
       setDraft({ kind: "freehand", pageIndex, element });
-      onSelectId(null);
+      onSelectIds([]);
       scheduleHoldSnap(localX, localY);
       return;
     }
@@ -869,7 +891,7 @@ export const WhiteboardCanvas = forwardRef<
         startX: localX,
         startY: localY,
       });
-      onSelectId(null);
+      onSelectIds([]);
       return;
     }
 
@@ -891,7 +913,7 @@ export const WhiteboardCanvas = forwardRef<
         startX: localX,
         startY: localY,
       });
-      onSelectId(null);
+      onSelectIds([]);
     }
   };
 
@@ -907,6 +929,17 @@ export const WhiteboardCanvas = forwardRef<
       setEraserCursor({ x: world.rawX, y: world.rawY });
     } else if (eraserCursor) {
       setEraserCursor(null);
+    }
+
+    if (selectionBoxRef.current) {
+      const next = {
+        ...selectionBoxRef.current,
+        x2: world.x,
+        y2: world.y,
+      };
+      selectionBoxRef.current = next;
+      setSelectionBox(next);
+      return;
     }
 
     if (isPanningRef.current && panStartRef.current) {
@@ -1006,6 +1039,35 @@ export const WhiteboardCanvas = forwardRef<
     clearHoldTimer();
     lastHoldPosRef.current = null;
 
+    if (selectionBoxRef.current) {
+      const { x1, y1, x2, y2 } = selectionBoxRef.current;
+      selectionBoxRef.current = null;
+      setSelectionBox(null);
+
+      const rect = {
+        x: Math.min(x1, x2),
+        y: Math.min(y1, y2),
+        width: Math.abs(x2 - x1),
+        height: Math.abs(y2 - y1),
+      };
+
+      const stage = stageRef.current;
+      if (!stage || (rect.width < 4 && rect.height < 4)) {
+        onSelectIds([]);
+        return;
+      }
+
+      const matched: string[] = [];
+      for (const [id, node] of shapeRefs.current.entries()) {
+        const box = node.getClientRect({ relativeTo: stage });
+        if (Konva.Util.haveIntersection(rect, box)) {
+          matched.push(id);
+        }
+      }
+      onSelectIds(matched);
+      return;
+    }
+
     if (isPanningRef.current) {
       isPanningRef.current = false;
       panStartRef.current = null;
@@ -1031,13 +1093,13 @@ export const WhiteboardCanvas = forwardRef<
     } else if (current.kind === "shape") {
       if (current.element.width > 4 || current.element.height > 4) {
         appendElementToPage(current.pageIndex, current.element);
-        onSelectId(current.element.id);
+        onSelectIds([current.element.id]);
       }
     } else if (current.kind === "linear") {
       const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = current.element.points;
       if (Math.hypot(x2 - x1, y2 - y1) > 4) {
         appendElementToPage(current.pageIndex, current.element);
-        onSelectId(current.element.id);
+        onSelectIds([current.element.id]);
       }
     }
 
@@ -1089,52 +1151,99 @@ export const WhiteboardCanvas = forwardRef<
     );
   };
 
-  const handleTransformEnd = (
-    pageIndex: number,
-    el: CanvasElement,
-    e: KonvaEventObject<Event>,
-  ) => {
-    const node = e.target;
-    const scaleX = node.scaleX();
-    const scaleY = node.scaleY();
+  const syncNodesToPages = useCallback(
+    (nodes: Konva.Node[]) => {
+      if (nodes.length === 0) {
+        return;
+      }
+      const elementById = new Map<string, CanvasElement>();
+      for (const page of pagesRef.current) {
+        for (const el of page.elements) {
+          elementById.set(el.id, el);
+        }
+      }
 
-    if (el.type === "rect" || el.type === "ellipse" || el.type === "triangle") {
-      node.scaleX(1);
-      node.scaleY(1);
-      updateElement(pageIndex, el.id, {
-        x: node.x(),
-        y: node.y(),
-        rotation: node.rotation(),
-        width: Math.max(8, el.width * scaleX),
-        height: Math.max(8, el.height * scaleY),
-      });
-      return;
-    }
+      const patches = new Map<string, Partial<CanvasElement>>();
+      for (const node of nodes) {
+        const id = node.id();
+        const el = elementById.get(id);
+        if (!el) {
+          continue;
+        }
+        const scaleX = node.scaleX();
+        const scaleY = node.scaleY();
 
-    if (el.type === "text") {
-      node.scaleX(1);
-      node.scaleY(1);
-      updateElement(pageIndex, el.id, {
-        x: node.x(),
-        y: node.y(),
-        rotation: node.rotation(),
-        width: Math.max(40, el.width * scaleX),
-      });
-      return;
-    }
+        if (el.type === "ellipse") {
+          node.scaleX(1);
+          node.scaleY(1);
+          const w = Math.max(8, el.width * scaleX);
+          const h = Math.max(8, el.height * scaleY);
+          patches.set(id, {
+            x: node.x() - w / 2,
+            y: node.y() - h / 2,
+            width: w,
+            height: h,
+            rotation: node.rotation(),
+          });
+          continue;
+        }
 
-    updateElement(pageIndex, el.id, {
-      x: node.x(),
-      y: node.y(),
-      rotation: node.rotation(),
-      scaleX,
-      scaleY,
-    });
-  };
+        if (el.type === "rect" || el.type === "triangle") {
+          node.scaleX(1);
+          node.scaleY(1);
+          patches.set(id, {
+            x: node.x(),
+            y: node.y(),
+            rotation: node.rotation(),
+            width: Math.max(8, el.width * scaleX),
+            height: Math.max(8, el.height * scaleY),
+          });
+          continue;
+        }
+
+        if (el.type === "text") {
+          node.scaleX(1);
+          node.scaleY(1);
+          patches.set(id, {
+            x: node.x(),
+            y: node.y(),
+            rotation: node.rotation(),
+            width: Math.max(40, el.width * scaleX),
+          });
+          continue;
+        }
+
+        patches.set(id, {
+          x: node.x(),
+          y: node.y(),
+          rotation: node.rotation(),
+          scaleX,
+          scaleY,
+        });
+      }
+
+      if (patches.size === 0) {
+        return;
+      }
+
+      const next = pagesRef.current.map((page) => ({
+        ...page,
+        elements: page.elements.map((el) => {
+          const patch = patches.get(el.id);
+          return patch ? ({ ...el, ...patch } as CanvasElement) : el;
+        }),
+      }));
+      onCommitPages(next);
+    },
+    [onCommitPages],
+  );
 
   const openTextEditor = (pageIndex: number, el: TextElement) => {
+    if (tool !== "select") {
+      return;
+    }
     textOpenedAtRef.current = Date.now();
-    onSelectId(el.id);
+    onSelectIds([el.id]);
     setEditingText({ pageIndex, id: el.id });
     setEditingValue(el.text === "Texto" ? "" : el.text);
   };
@@ -1150,13 +1259,13 @@ export const WhiteboardCanvas = forwardRef<
       const trimmed = editingValue.trimEnd();
       if (!trimmed) {
         deleteElementById(editingText.id);
-        onSelectId(null);
+        onSelectIds([]);
       } else {
         updateElement(editingText.pageIndex, editingText.id, { text: trimmed });
       }
       setEditingText(null);
     },
-    [editingText, editingValue, deleteElementById, updateElement, onSelectId],
+    [editingText, editingValue, deleteElementById, updateElement, onSelectIds],
   );
 
   const renderElement = (
@@ -1193,8 +1302,25 @@ export const WhiteboardCanvas = forwardRef<
       );
     }
 
+    const handleSelectClick = (shiftKey: boolean) => {
+      if (tool !== "select") {
+        return;
+      }
+      if (shiftKey) {
+        onSelectIds(
+          selectedIds.includes(el.id)
+            ? selectedIds.filter((sid) => sid !== el.id)
+            : [...selectedIds, el.id],
+        );
+      } else if (!selectedIds.includes(el.id)) {
+        onSelectIds([el.id]);
+      }
+    };
+
     const draggable =
       tool === "select" && !isDraft && editingText?.id !== el.id;
+    const isMultiSelected =
+      selectedIds.length > 1 && selectedIds.includes(el.id);
     const commonProps = {
       id: el.id,
       x: el.x,
@@ -1204,26 +1330,21 @@ export const WhiteboardCanvas = forwardRef<
       scaleY: el.scaleY ?? 1,
       draggable,
       ref: isDraft ? undefined : registerRef(el.id),
-      onClick: () => {
-        if (tool === "select") {
-          onSelectId(el.id);
-        }
+      onClick: (e: KonvaEventObject<MouseEvent>) => {
+        handleSelectClick(e.evt.shiftKey);
       },
       onTap: () => {
-        if (tool === "select") {
-          onSelectId(el.id);
-        }
+        handleSelectClick(false);
       },
       onDragEnd: isDraft
         ? undefined
-        : (e: KonvaEventObject<DragEvent>) =>
-            updateElement(pageIndex, el.id, {
-              x: e.target.x(),
-              y: e.target.y(),
-            }),
-      onTransformEnd: isDraft
-        ? undefined
-        : (e: KonvaEventObject<Event>) => handleTransformEnd(pageIndex, el, e),
+        : isMultiSelected
+          ? () => {}
+          : (e: KonvaEventObject<DragEvent>) => syncNodesToPages([e.target]),
+      onTransformEnd:
+        isDraft || isMultiSelected
+          ? undefined
+          : (e: KonvaEventObject<Event>) => syncNodesToPages([e.target]),
     };
 
     if (el.type === "freehand") {
@@ -1288,31 +1409,15 @@ export const WhiteboardCanvas = forwardRef<
           onDragEnd={
             isDraft
               ? undefined
-              : (e: KonvaEventObject<DragEvent>) =>
-                  updateElement(pageIndex, el.id, {
-                    x: e.target.x() - el.width / 2,
-                    y: e.target.y() - el.height / 2,
-                  })
+              : isMultiSelected
+                ? () => {}
+                : (e: KonvaEventObject<DragEvent>) =>
+                    syncNodesToPages([e.target])
           }
           onTransformEnd={
-            isDraft
+            isDraft || isMultiSelected
               ? undefined
-              : (e: KonvaEventObject<Event>) => {
-                  const node = e.target;
-                  const sx = node.scaleX();
-                  const sy = node.scaleY();
-                  node.scaleX(1);
-                  node.scaleY(1);
-                  const w = Math.max(8, el.width * sx);
-                  const h = Math.max(8, el.height * sy);
-                  updateElement(pageIndex, el.id, {
-                    x: node.x() - w / 2,
-                    y: node.y() - h / 2,
-                    width: w,
-                    height: h,
-                    rotation: node.rotation(),
-                  });
-                }
+              : (e: KonvaEventObject<Event>) => syncNodesToPages([e.target])
           }
         />
       );
@@ -1396,17 +1501,18 @@ export const WhiteboardCanvas = forwardRef<
     );
   }, [editingText, pages]);
 
-  const cursorClass = isSpacePressed
-    ? "cursor-grab active:cursor-grabbing"
-    : tool === "select"
-      ? "cursor-default"
-      : tool === "text"
-        ? "cursor-text"
-        : tool === "eraser"
-          ? eraserMode === "area"
-            ? "cursor-none"
-            : "cursor-cell"
-          : "cursor-crosshair";
+  const cursorClass =
+    isSpacePressed || tool === "hand"
+      ? "cursor-grab active:cursor-grabbing"
+      : tool === "select"
+        ? "cursor-crosshair"
+        : tool === "text"
+          ? "cursor-text"
+          : tool === "eraser"
+            ? eraserMode === "area"
+              ? "cursor-none"
+              : "cursor-cell"
+            : "cursor-crosshair";
 
   return (
     <div
@@ -1553,6 +1659,19 @@ export const WhiteboardCanvas = forwardRef<
 
         {/* Selection transformer layer */}
         <Layer>
+          {selectionBox ? (
+            <Rect
+              x={Math.min(selectionBox.x1, selectionBox.x2)}
+              y={Math.min(selectionBox.y1, selectionBox.y2)}
+              width={Math.abs(selectionBox.x2 - selectionBox.x1)}
+              height={Math.abs(selectionBox.y2 - selectionBox.y1)}
+              fill="rgba(49, 86, 60, 0.12)"
+              stroke="#31563c"
+              strokeWidth={1.25 / effectiveScale}
+              dash={[6 / effectiveScale, 4 / effectiveScale]}
+              listening={false}
+            />
+          ) : null}
           <Transformer
             ref={transformerRef}
             rotateEnabled
@@ -1562,6 +1681,16 @@ export const WhiteboardCanvas = forwardRef<
             anchorFill="#ffffff"
             anchorSize={10}
             anchorCornerRadius={2}
+            onDragEnd={() => {
+              if (selectedIds.length > 1) {
+                syncNodesToPages(transformerRef.current?.nodes() ?? []);
+              }
+            }}
+            onTransformEnd={() => {
+              if (selectedIds.length > 1) {
+                syncNodesToPages(transformerRef.current?.nodes() ?? []);
+              }
+            }}
             boundBoxFunc={(oldBox, newBox) => {
               if (newBox.width < 12 || newBox.height < 12) {
                 return oldBox;
@@ -1571,6 +1700,41 @@ export const WhiteboardCanvas = forwardRef<
           />
         </Layer>
       </Stage>
+
+      {/* Multi-selection action bar (mobile & desktop) */}
+      {tool === "select" && selectedIds.length > 0 && !editingText ? (
+        <div
+          className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-background/95 px-3 py-1.5 shadow-lg backdrop-blur"
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <span className="text-xs font-medium text-foreground">
+            {selectedIds.length} selecionado
+            {selectedIds.length > 1 ? "s" : ""}
+          </span>
+          <span className="h-4 w-px bg-border" />
+          <button
+            type="button"
+            onClick={() => {
+              deleteElementsByIds(selectedIds);
+              onSelectIds([]);
+            }}
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-destructive hover:bg-destructive/10"
+            title="Excluir selecionados"
+          >
+            <Trash2 className="size-3.5" />
+            Excluir
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectIds([])}
+            className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            aria-label="Limpar seleção"
+            title="Limpar seleção"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      ) : null}
 
       {/* Area eraser circular cursor preview */}
       {tool === "eraser" && eraserMode === "area" && eraserCursor ? (

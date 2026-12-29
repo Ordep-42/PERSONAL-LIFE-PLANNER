@@ -21,5 +21,5 @@ export default async function InboxNoteDetailPage({
     notFound();
   }
 
-  return <NoteEditor initialNote={result.note} projects={result.projects} />;
+  return <NoteEditor initialNote={result.note} />;
 }

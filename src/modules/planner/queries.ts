@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import {
@@ -23,6 +23,7 @@ import {
   tasks,
   users,
 } from "@/db/schema";
+import { INBOX_NOTEBOOK } from "@/modules/canvas/types";
 import { defaultIntegration, defaultPreference } from "@/modules/core/defaults";
 import type {
   AcademicState,
@@ -444,7 +445,7 @@ export async function getNotesForUser(userId: string) {
     db
       .select()
       .from(notes)
-      .where(eq(notes.userId, userId))
+      .where(and(eq(notes.userId, userId), ne(notes.notebook, INBOX_NOTEBOOK)))
       .orderBy(desc(notes.updatedAt)),
     db
       .select({ id: projects.id, name: projects.name })

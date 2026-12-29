@@ -2,19 +2,20 @@
 
 import {
   ArrowLeft,
+  BoxSelect,
   Brush,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Eraser,
   Feather,
   FilePlus2,
-  FolderKanban,
+  Hand,
   Highlighter,
   Loader2,
-  MousePointer2,
   Palette,
   Pen,
-  PenLine,
   PenTool,
   Redo2,
   RotateCcw,
@@ -33,7 +34,6 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { createElementId } from "@/modules/canvas/freehand";
 import {
   type CanvasDocument,
@@ -73,37 +73,29 @@ const WhiteboardCanvas = dynamic(
   },
 );
 
-const COLOR_SWATCHES = [
-  "#1e293b",
-  "#31563c",
-  "#2563eb",
-  "#dc2626",
-  "#d97706",
-  "#7c3aed",
+const COLOR_PALETTES: Array<{
+  id: string;
+  label: string;
+  colors: string[];
+}> = [
+  {
+    id: "classicas",
+    label: "Clássicas",
+    colors: ["#1e293b", "#31563c", "#2563eb", "#dc2626", "#d97706", "#7c3aed"],
+  },
+  {
+    id: "pastel",
+    label: "Pastel",
+    colors: ["#facc15", "#86efac", "#7dd3fc", "#f9a8d4", "#fdba74", "#c4b5fd"],
+  },
+  {
+    id: "vibrantes",
+    label: "Vibrantes",
+    colors: ["#0f172a", "#059669", "#0284c7", "#e11d48", "#ea580c", "#9333ea"],
+  },
 ];
 
-const EXTENDED_COLORS = [
-  "#0f172a",
-  "#475569",
-  "#94a3b8",
-  "#dc2626",
-  "#ea580c",
-  "#d97706",
-  "#ca8a04",
-  "#65a30d",
-  "#16a34a",
-  "#31563c",
-  "#0d9488",
-  "#0284c7",
-  "#2563eb",
-  "#4f46e5",
-  "#7c3aed",
-  "#c026d3",
-  "#db2777",
-  "#881337",
-];
-
-const HIGHLIGHTER_COLORS = [
+const HIGHLIGHTER_COLORS = COLOR_PALETTES[1]?.colors ?? [
   "#facc15",
   "#86efac",
   "#7dd3fc",
@@ -146,29 +138,20 @@ const HIGHLIGHTER_TIPS: Array<{
 
 type OpenMenu = "pen" | "highlighter" | "eraser" | "color" | null;
 
-type ProjectOption = {
-  id: string;
-  name: string;
-};
-
 type NoteEditorProps = {
   initialNote?: Note | null;
-  projects: ProjectOption[];
 };
 
-export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
+export function NoteEditor({ initialNote }: NoteEditorProps) {
   const router = useRouter();
   const canvasRef = useRef<WhiteboardCanvasHandle | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
 
   const [noteId, setNoteId] = useState<string | undefined>(initialNote?.id);
   const [title, setTitle] = useState(initialNote?.title ?? "");
-  const [notebook, setNotebook] = useState(
-    initialNote?.notebook ?? INBOX_NOTEBOOK,
-  );
-  const [tag, setTag] = useState(initialNote?.tag ?? "Geral");
-  const [project, setProject] = useState(initialNote?.project ?? "");
-  const [showMeta, setShowMeta] = useState(false);
+  const notebook = initialNote?.notebook ?? INBOX_NOTEBOOK;
+  const tag = initialNote?.tag ?? "Geral";
+  const project = initialNote?.project ?? "";
 
   const initialDoc = initialNote?.canvasData ?? DEFAULT_CANVAS_DOCUMENT;
   const [paper, setPaper] = useState<PaperStyle>(initialDoc.paper);
@@ -179,7 +162,7 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
   const [past, setPast] = useState<CanvasPage[][]>([]);
   const [future, setFuture] = useState<CanvasPage[][]>([]);
 
-  const [tool, setTool] = useState<CanvasTool>("pen");
+  const [tool, setTool] = useState<CanvasTool>("hand");
   const [penTip, setPenTip] = useState<PenTip>("fountain");
   const [penOpacity, setPenOpacity] = useState(1);
   const [highlighterTip, setHighlighterTip] = useState<HighlighterTip>("flat");
@@ -188,10 +171,11 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
   const [eraserSize, setEraserSize] = useState(28);
   const [eraseHighlighterOnly, setEraseHighlighterOnly] = useState(false);
   const [color, setColor] = useState("#1e293b");
+  const [paletteIndex, setPaletteIndex] = useState(0);
+  const paletteSwipeStartXRef = useRef<number | null>(null);
   const [strokeWidth, setStrokeWidth] = useState(4);
-  const [penOnly, setPenOnly] = useState(false);
   const [zoom, setZoom] = useState(MIN_ZOOM);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
 
   const [saveState, setSaveState] = useState<
@@ -233,7 +217,7 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
       }
       setFuture((f) => [pagesRef.current, ...f.slice(0, 39)]);
       setPages(previous);
-      setSelectedId(null);
+      setSelectedIds([]);
       setSaveState("dirty");
       return prev.slice(0, -1);
     });
@@ -247,7 +231,7 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
       }
       setPast((p) => [...p.slice(-39), pagesRef.current]);
       setPages(next);
-      setSelectedId(null);
+      setSelectedIds([]);
       setSaveState("dirty");
       return prev.slice(1);
     });
@@ -366,7 +350,7 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
       return;
     }
     commitPages([createDefaultPage()]);
-    setSelectedId(null);
+    setSelectedIds([]);
   };
 
   const handleDropdownToolClick = (
@@ -386,6 +370,9 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
   const handleSimpleToolClick = (target: CanvasTool) => {
     setTool(target);
     setOpenMenu(null);
+    if (target === "hand") {
+      setSelectedIds([]);
+    }
   };
 
   return (
@@ -426,16 +413,6 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
 
           <Button
             type="button"
-            variant={showMeta ? "secondary" : "outline"}
-            size="sm"
-            onClick={() => setShowMeta((v) => !v)}
-          >
-            <FolderKanban className="size-4" />
-            <span className="hidden sm:inline">Associações</span>
-          </Button>
-
-          <Button
-            type="button"
             variant="outline"
             size="sm"
             title="Exportar PNG"
@@ -472,63 +449,6 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
         </div>
       </header>
 
-      {/* Associations panel */}
-      {showMeta ? (
-        <div className="grid gap-3 border-b border-border bg-muted/40 px-4 py-3 sm:grid-cols-3">
-          <div className="space-y-1">
-            <Label htmlFor="note-notebook" className="text-xs">
-              Caderno
-            </Label>
-            <Input
-              id="note-notebook"
-              value={notebook}
-              onChange={(e) => {
-                setNotebook(e.target.value);
-                setSaveState("dirty");
-              }}
-              placeholder="Caixa de entrada"
-              className="h-8 bg-background text-sm"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="note-tag" className="text-xs">
-              Etiqueta
-            </Label>
-            <Input
-              id="note-tag"
-              value={tag}
-              onChange={(e) => {
-                setTag(e.target.value);
-                setSaveState("dirty");
-              }}
-              placeholder="Geral"
-              className="h-8 bg-background text-sm"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="note-project" className="text-xs">
-              Projeto associado
-            </Label>
-            <select
-              id="note-project"
-              value={project}
-              onChange={(e) => {
-                setProject(e.target.value);
-                setSaveState("dirty");
-              }}
-              className="flex h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-            >
-              <option value="">Nenhum</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.name}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      ) : null}
-
       {/* Samsung Notes-style toolbar with popovers */}
       <div
         ref={toolbarRef}
@@ -538,8 +458,21 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
         <div className="flex items-center gap-0.5 rounded-lg border border-border bg-muted/40 p-0.5">
           <button
             type="button"
-            title="Selecionar"
-            aria-label="Selecionar"
+            title="Navegar e dar zoom (mão)"
+            aria-label="Navegar e dar zoom"
+            onClick={() => handleSimpleToolClick("hand")}
+            className={`rounded-md p-1.5 transition-colors ${
+              tool === "hand"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-foreground hover:bg-muted"
+            }`}
+          >
+            <Hand className="size-4" />
+          </button>
+          <button
+            type="button"
+            title="Seleção de área"
+            aria-label="Seleção de área"
             onClick={() => handleSimpleToolClick("select")}
             className={`rounded-md p-1.5 transition-colors ${
               tool === "select"
@@ -547,7 +480,7 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
                 : "text-foreground hover:bg-muted"
             }`}
           >
-            <MousePointer2 className="size-4" />
+            <BoxSelect className="size-4" />
           </button>
 
           {/* Pen dropdown */}
@@ -871,59 +804,153 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
           </button>
         </div>
 
-        {/* Clean circular color picker (no ugly native box on mobile) */}
+        {/* Samsung Notes-style swipeable color palettes */}
         <div className="relative flex items-center gap-1">
-          {COLOR_SWATCHES.map((swatch) => (
-            <button
-              key={swatch}
-              type="button"
-              aria-label={`Cor ${swatch}`}
-              onClick={() => setColor(swatch)}
-              className={`size-5 rounded-full border transition-transform ${
-                color.toLowerCase() === swatch
-                  ? "scale-110 border-foreground ring-2 ring-ring/40"
-                  : "border-border"
-              }`}
-              style={{ backgroundColor: swatch }}
-            />
-          ))}
+          <div className="flex flex-col items-center gap-0.5 rounded-lg border border-border bg-muted/40 px-1 py-0.5">
+            <div
+              className="flex touch-pan-y items-center gap-0.5 select-none"
+              onPointerDown={(e) => {
+                paletteSwipeStartXRef.current = e.clientX;
+              }}
+              onPointerUp={(e) => {
+                const startX = paletteSwipeStartXRef.current;
+                paletteSwipeStartXRef.current = null;
+                if (startX === null) {
+                  return;
+                }
+                const deltaX = e.clientX - startX;
+                if (Math.abs(deltaX) >= 28) {
+                  setPaletteIndex((prev) =>
+                    deltaX < 0
+                      ? (prev + 1) % COLOR_PALETTES.length
+                      : (prev - 1 + COLOR_PALETTES.length) %
+                        COLOR_PALETTES.length,
+                  );
+                }
+              }}
+              onPointerCancel={() => {
+                paletteSwipeStartXRef.current = null;
+              }}
+            >
+              <button
+                type="button"
+                aria-label="Paleta anterior"
+                title="Paleta anterior"
+                onClick={() =>
+                  setPaletteIndex(
+                    (prev) =>
+                      (prev - 1 + COLOR_PALETTES.length) %
+                      COLOR_PALETTES.length,
+                  )
+                }
+                className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <ChevronLeft className="size-3.5" />
+              </button>
+
+              <div
+                className="flex items-center gap-1 px-0.5"
+                title={`Paleta: ${COLOR_PALETTES[paletteIndex]?.label ?? ""} (arraste ou use as setas)`}
+              >
+                {(COLOR_PALETTES[paletteIndex]?.colors ?? []).map((swatch) => (
+                  <button
+                    key={swatch}
+                    type="button"
+                    aria-label={`Cor ${swatch}`}
+                    onClick={() => setColor(swatch)}
+                    className={`size-5 rounded-full border transition-transform ${
+                      color.toLowerCase() === swatch
+                        ? "scale-110 border-foreground ring-2 ring-ring/40"
+                        : "border-border"
+                    }`}
+                    style={{ backgroundColor: swatch }}
+                  />
+                ))}
+              </div>
+
+              <button
+                type="button"
+                aria-label="Próxima paleta"
+                title="Próxima paleta"
+                onClick={() =>
+                  setPaletteIndex((prev) => (prev + 1) % COLOR_PALETTES.length)
+                }
+                className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <ChevronRight className="size-3.5" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1">
+              {COLOR_PALETTES.map((pal, idx) => (
+                <button
+                  key={pal.id}
+                  type="button"
+                  aria-label={`Paleta ${pal.label}`}
+                  title={pal.label}
+                  onClick={() => setPaletteIndex(idx)}
+                  className={`h-1 rounded-full transition-all ${
+                    paletteIndex === idx
+                      ? "w-3 bg-primary"
+                      : "w-1.5 bg-muted-foreground/35 hover:bg-muted-foreground/60"
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+
           <button
             type="button"
-            aria-label="Mais cores"
-            title="Mais cores"
+            aria-label="Cores personalizadas"
+            title="Cores personalizadas"
             onClick={() =>
               setOpenMenu((prev) => (prev === "color" ? null : "color"))
             }
-            className="inline-flex size-6 items-center justify-center rounded-full border border-border bg-background shadow-xs hover:bg-muted"
+            className="inline-flex size-7 items-center justify-center rounded-full border border-border bg-background shadow-xs hover:bg-muted"
             style={{
               boxShadow: `inset 0 0 0 2px ${color}`,
             }}
           >
-            <Palette className="size-3 text-foreground" />
+            <Palette className="size-3.5 text-foreground" />
           </button>
 
           {openMenu === "color" ? (
-            <div className="absolute top-full left-0 z-40 mt-2 w-56 rounded-xl border border-border bg-popover p-3 shadow-xl">
-              <p className="mb-2 text-xs font-semibold text-foreground">
-                Paleta de cores
-              </p>
-              <div className="grid grid-cols-6 gap-2">
-                {EXTENDED_COLORS.map((swatch) => (
-                  <button
-                    key={swatch}
-                    type="button"
-                    aria-label={`Selecionar cor ${swatch}`}
-                    onClick={() => {
-                      setColor(swatch);
-                      setOpenMenu(null);
-                    }}
-                    className={`size-6 rounded-full border transition-transform ${
-                      color.toLowerCase() === swatch
-                        ? "scale-110 border-foreground ring-2 ring-ring/40"
-                        : "border-border/80"
-                    }`}
-                    style={{ backgroundColor: swatch }}
-                  />
+            <div className="absolute top-full left-0 z-40 mt-2 w-60 rounded-xl border border-border bg-popover p-3 shadow-xl">
+              <div className="space-y-2.5">
+                {COLOR_PALETTES.map((pal, idx) => (
+                  <div key={pal.id}>
+                    <button
+                      type="button"
+                      onClick={() => setPaletteIndex(idx)}
+                      className={`mb-1.5 text-[11px] font-semibold transition-colors ${
+                        paletteIndex === idx
+                          ? "text-primary"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {pal.label}
+                    </button>
+                    <div className="grid grid-cols-6 gap-2">
+                      {pal.colors.map((swatch) => (
+                        <button
+                          key={swatch}
+                          type="button"
+                          aria-label={`Selecionar cor ${swatch}`}
+                          onClick={() => {
+                            setColor(swatch);
+                            setPaletteIndex(idx);
+                            setOpenMenu(null);
+                          }}
+                          className={`size-6 rounded-full border transition-transform ${
+                            color.toLowerCase() === swatch
+                              ? "scale-110 border-foreground ring-2 ring-ring/40"
+                              : "border-border/80"
+                          }`}
+                          style={{ backgroundColor: swatch }}
+                        />
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
               <div className="mt-3 flex items-center gap-2 border-t border-border pt-2.5">
@@ -969,21 +996,6 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
             </option>
           ))}
         </select>
-
-        {/* Palm rejection / S-Pen only */}
-        <button
-          type="button"
-          onClick={() => setPenOnly((v) => !v)}
-          title="Quando ativo, o toque com dedo move a página em vez de desenhar (S-Pen / caneta continua desenhando)"
-          className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors ${
-            penOnly
-              ? "border-primary bg-primary text-primary-foreground"
-              : "border-border hover:bg-muted"
-          }`}
-        >
-          <PenLine className="size-3.5" />
-          <span className="hidden sm:inline">Só caneta</span>
-        </button>
 
         {/* Add page */}
         <Button
@@ -1095,11 +1107,10 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
           color={color}
           fillColor="transparent"
           strokeWidth={strokeWidth}
-          penOnly={penOnly}
           zoom={zoom}
           onZoomChange={setZoom}
-          selectedId={selectedId}
-          onSelectId={setSelectedId}
+          selectedIds={selectedIds}
+          onSelectIds={setSelectedIds}
           onCommitPages={commitPages}
           onAutoSwitchSelect={() => setTool("select")}
         />
