@@ -6,6 +6,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -16,6 +17,8 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { AdapterAccountType } from "next-auth/adapters";
+
+import type { CanvasDocument } from "@/modules/canvas/types";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType() {
@@ -320,9 +323,16 @@ export const notes = pgTable(
     body: text("body").notNull().default(""),
     tag: text("tag").notNull().default("Geral"),
     notebook: text("notebook").notNull().default("Pessoal"),
+    projectId: uuid("project_id").references(() => projects.id, {
+      onDelete: "set null",
+    }),
+    canvasData: jsonb("canvas_data").$type<CanvasDocument | null>(),
     ...timestamps(),
   },
-  (t) => [index("notes_user_id_idx").on(t.userId)],
+  (t) => [
+    index("notes_user_id_idx").on(t.userId),
+    index("notes_project_id_idx").on(t.projectId),
+  ],
 );
 
 export const goals = pgTable(

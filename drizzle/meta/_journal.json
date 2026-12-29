@@ -8,6 +8,13 @@
       "when": 1798467879523,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798502431113,
+      "tag": "0001_skinny_cloak",
+      "breakpoints": true
     }
   ]
 }

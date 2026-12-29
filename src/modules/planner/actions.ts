@@ -24,6 +24,8 @@ import {
   tasks,
 } from "@/db/schema";
 
+import { extractTextFromCanvas } from "@/modules/canvas/types";
+
 import { resolveFolderId, resolveProjectId } from "./helpers";
 import {
   assessmentKindFromLabel,
@@ -54,6 +56,8 @@ import {
   projectInputSchema,
   type ReminderInput,
   reminderInputSchema,
+  type SaveCanvasNoteInput,
+  saveCanvasNoteInputSchema,
   type StudyInput,
   studyInputSchema,
   type TaskInput,
@@ -132,13 +136,68 @@ export async function createNoteAction(
 ): Promise<ActionResult> {
   return withUser(async (userId) => {
     const data = noteInputSchema.parse(input);
+    const projectId = data.project
+      ? await resolveProjectId(userId, data.project)
+      : null;
     await db.insert(notes).values({
       userId,
       title: data.title,
       body: data.body,
       tag: data.tag,
       notebook: data.notebook,
+      projectId,
+      canvasData: data.canvasData ?? null,
     });
+  });
+}
+
+export async function saveCanvasNoteAction(
+  input: SaveCanvasNoteInput,
+): Promise<ActionResult<{ id: string }>> {
+  return withUser(async (userId) => {
+    const data = saveCanvasNoteInputSchema.parse(input);
+    const projectId = data.project
+      ? await resolveProjectId(userId, data.project)
+      : null;
+    const bodyText = extractTextFromCanvas(data.canvasData);
+
+    if (data.id) {
+      const [updated] = await db
+        .update(notes)
+        .set({
+          title: data.title,
+          body: bodyText,
+          tag: data.tag,
+          notebook: data.notebook,
+          projectId,
+          canvasData: data.canvasData,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(notes.id, data.id), eq(notes.userId, userId)))
+        .returning({ id: notes.id });
+      if (!updated) {
+        throw new Error("Nota não encontrada.");
+      }
+      return { id: updated.id };
+    }
+
+    const [created] = await db
+      .insert(notes)
+      .values({
+        userId,
+        title: data.title,
+        body: bodyText,
+        tag: data.tag,
+        notebook: data.notebook,
+        projectId,
+        canvasData: data.canvasData,
+      })
+      .returning({ id: notes.id });
+
+    if (!created) {
+      throw new Error("Não foi possível salvar a nota.");
+    }
+    return { id: created.id };
   });
 }
 
