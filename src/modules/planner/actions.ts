@@ -23,7 +23,6 @@ import {
   studies,
   tasks,
 } from "@/db/schema";
-
 import { extractTextFromCanvas } from "@/modules/canvas/types";
 
 import { resolveFolderId, resolveProjectId } from "./helpers";

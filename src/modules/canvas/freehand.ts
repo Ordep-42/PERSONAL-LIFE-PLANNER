@@ -4,29 +4,48 @@ import type { StrokePoint } from "./types";
 
 const average = (a: number, b: number) => (a + b) / 2;
 
-export function getSvgPathFromStroke(points: number[][], closed = true): string {
+export function getSvgPathFromStroke(
+  points: number[][],
+  closed = true,
+): string {
   const len = points.length;
   if (len < 4) {
     return "";
   }
 
-  let a = points[0];
-  let b = points[1];
+  const a = points[0];
+  const b = points[1];
   const c = points[2];
 
-  if (!a || !b || !c || a.length < 2 || b.length < 2 || c.length < 2) {
+  const [ax, ay] = a ?? [];
+  const [bx, by] = b ?? [];
+  const [cx, cy] = c ?? [];
+
+  if (
+    ax === undefined ||
+    ay === undefined ||
+    bx === undefined ||
+    by === undefined ||
+    cx === undefined ||
+    cy === undefined
+  ) {
     return "";
   }
 
-  let result = `M${a[0]!.toFixed(2)},${a[1]!.toFixed(2)} Q${b[0]!.toFixed(2)},${b[1]!.toFixed(2)} ${average(b[0]!, c[0]!).toFixed(2)},${average(b[1]!, c[1]!).toFixed(2)} T`;
+  let result = `M${ax.toFixed(2)},${ay.toFixed(2)} Q${bx.toFixed(2)},${by.toFixed(2)} ${average(bx, cx).toFixed(2)},${average(by, cy).toFixed(2)} T`;
 
   for (let i = 2, max = len - 1; i < max; i++) {
-    a = points[i];
-    b = points[i + 1];
-    if (!a || !b || a.length < 2 || b.length < 2) {
+    const [p1x, p1y] = points[i] ?? [];
+    const [p2x, p2y] = points[i + 1] ?? [];
+    if (
+      p1x === undefined ||
+      p1y === undefined ||
+      p2x === undefined ||
+      p2y === undefined
+    ) {
       continue;
     }
-    result += `${average(a[0]!, b[0]!).toFixed(2)},${average(a[1]!, b[1]!).toFixed(2)} `;
+    result += `${average(p1x, p2x).toFixed(2)},${average(p1y, p2y).toFixed(2)} `;
   }
 
   if (closed) {
@@ -82,7 +101,10 @@ export function buildStrokePath(
 }
 
 export function createElementId(prefix: string): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
     return `${prefix}-${crypto.randomUUID()}`;
   }
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;

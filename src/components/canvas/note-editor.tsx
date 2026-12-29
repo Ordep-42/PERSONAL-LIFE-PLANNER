@@ -1,8 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -26,6 +23,9 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -33,11 +33,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  DEFAULT_CANVAS_DOCUMENT,
-  INBOX_NOTEBOOK,
   type CanvasDocument,
   type CanvasElement,
   type CanvasTool,
+  DEFAULT_CANVAS_DOCUMENT,
+  INBOX_NOTEBOOK,
   type PaperStyle,
 } from "@/modules/canvas/types";
 import type { Note } from "@/modules/core/types";
@@ -284,7 +284,12 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
     <div className="flex h-[calc(100dvh-5.5rem)] min-h-[560px] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
       {/* Top header */}
       <header className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-2.5 sm:px-4">
-        <Button asChild variant="ghost" size="icon" title="Voltar para Caixa de entrada">
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          title="Voltar para Caixa de entrada"
+        >
           <Link href="/caixa-de-entrada">
             <ArrowLeft className="size-4" />
           </Link>
@@ -498,7 +503,9 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
                 : "border-border hover:bg-muted"
             }`}
           >
-            {fillColor !== "transparent" ? "Com preenchimento" : "Sem preenchimento"}
+            {fillColor !== "transparent"
+              ? "Com preenchimento"
+              : "Sem preenchimento"}
           </button>
         )}
 
@@ -570,7 +577,9 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
             variant="ghost"
             size="icon"
             className="size-7"
-            onClick={() => setZoom((z) => Math.max(0.35, Number((z - 0.15).toFixed(2))))}
+            onClick={() =>
+              setZoom((z) => Math.max(0.35, Number((z - 0.15).toFixed(2))))
+            }
             title="Reduzir zoom"
           >
             <ZoomOut className="size-4" />
@@ -588,7 +597,9 @@ export function NoteEditor({ initialNote, projects }: NoteEditorProps) {
             variant="ghost"
             size="icon"
             className="size-7"
-            onClick={() => setZoom((z) => Math.min(3, Number((z + 0.15).toFixed(2))))}
+            onClick={() =>
+              setZoom((z) => Math.min(3, Number((z + 0.15).toFixed(2))))
+            }
             title="Aumentar zoom"
           >
             <ZoomIn className="size-4" />

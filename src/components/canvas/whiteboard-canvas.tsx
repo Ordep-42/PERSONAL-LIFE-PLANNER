@@ -106,7 +106,8 @@ function PaperBackground({
     }
 
     if (paper === "lined") {
-      const firstY = Math.floor(startY / PAPER_LINE_SPACING) * PAPER_LINE_SPACING;
+      const firstY =
+        Math.floor(startY / PAPER_LINE_SPACING) * PAPER_LINE_SPACING;
       for (let y = firstY; y <= endY; y += PAPER_LINE_SPACING) {
         out.push(
           <Line
@@ -132,8 +133,10 @@ function PaperBackground({
     }
 
     if (paper === "grid") {
-      const firstX = Math.floor(startX / PAPER_GRID_SPACING) * PAPER_GRID_SPACING;
-      const firstY = Math.floor(startY / PAPER_GRID_SPACING) * PAPER_GRID_SPACING;
+      const firstX =
+        Math.floor(startX / PAPER_GRID_SPACING) * PAPER_GRID_SPACING;
+      const firstY =
+        Math.floor(startY / PAPER_GRID_SPACING) * PAPER_GRID_SPACING;
       for (let x = firstX; x <= endX; x += PAPER_GRID_SPACING) {
         out.push(
           <Line
@@ -223,9 +226,12 @@ export const WhiteboardCanvas = forwardRef<
   const shapeRefs = useRef<Map<string, Konva.Node>>(new Map());
   const isDrawingRef = useRef(false);
   const isPanningRef = useRef(false);
-  const panStartRef = useRef<{ x: number; y: number; sx: number; sy: number } | null>(
-    null,
-  );
+  const panStartRef = useRef<{
+    x: number;
+    y: number;
+    sx: number;
+    sy: number;
+  } | null>(null);
   const erasedInDragRef = useRef<Set<string>>(new Set());
 
   const [size, setSize] = useState<ViewportSize>({ width: 800, height: 600 });
@@ -260,13 +266,19 @@ export const WhiteboardCanvas = forwardRef<
       if (e.code === "Space" && !editingTextId) {
         setIsSpacePressed(true);
       }
-      if ((e.key === "Delete" || e.key === "Backspace") && selectedId && !editingTextId) {
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedId &&
+        !editingTextId
+      ) {
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
           return;
         }
         e.preventDefault();
-        onCommitElements(elementsRef.current.filter((item) => item.id !== selectedId));
+        onCommitElements(
+          elementsRef.current.filter((item) => item.id !== selectedId),
+        );
         onSelectId(null);
       }
       if (e.key === "Escape") {
@@ -660,7 +672,10 @@ export const WhiteboardCanvas = forwardRef<
     updateElement(id, { x: e.target.x(), y: e.target.y() });
   };
 
-  const handleTransformEnd = (el: CanvasElement, e: KonvaEventObject<Event>) => {
+  const handleTransformEnd = (
+    el: CanvasElement,
+    e: KonvaEventObject<Event>,
+  ) => {
     const node = e.target;
     const scaleX = node.scaleX();
     const scaleY = node.scaleY();
@@ -711,7 +726,9 @@ export const WhiteboardCanvas = forwardRef<
     }
     const trimmed = editingValue.trimEnd();
     if (!trimmed) {
-      onCommitElements(elementsRef.current.filter((el) => el.id !== editingTextId));
+      onCommitElements(
+        elementsRef.current.filter((el) => el.id !== editingTextId),
+      );
       onSelectId(null);
     } else {
       updateElement(editingTextId, { text: trimmed });
@@ -865,10 +882,7 @@ export const WhiteboardCanvas = forwardRef<
       return null;
     }
 
-    const fontStyle = [
-      el.italic ? "italic" : "",
-      el.bold ? "bold" : "",
-    ]
+    const fontStyle = [el.italic ? "italic" : "", el.bold ? "bold" : ""]
       .filter(Boolean)
       .join(" ");
 

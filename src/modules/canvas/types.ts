@@ -62,10 +62,7 @@ export type TextElement = BaseElement & {
 };
 
 export type CanvasElement =
-  | FreehandElement
-  | ShapeElement
-  | LinearElement
-  | TextElement;
+  FreehandElement | ShapeElement | LinearElement | TextElement;
 
 export type CanvasDocument = {
   version: 1;
