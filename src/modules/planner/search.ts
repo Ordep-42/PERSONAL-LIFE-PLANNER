@@ -129,7 +129,10 @@ export async function searchAction(query: string): Promise<SearchResult[]> {
       type: "Nota",
       title: row.title,
       detail: row.body,
-      href: "/notas",
+      href:
+        row.notebook === "Caixa de entrada"
+          ? `/caixa-de-entrada/${row.id}`
+          : "/notas",
     })),
     ...eventRows.map((row) => ({
       id: `event-${row.id}`,

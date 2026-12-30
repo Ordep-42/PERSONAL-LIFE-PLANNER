@@ -6,6 +6,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -16,6 +17,8 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { AdapterAccountType } from "next-auth/adapters";
+
+import type { CanvasDocument } from "@/modules/canvas/types";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType() {
@@ -162,6 +165,18 @@ export const automationTriggerEnum = pgEnum("automation_trigger", [
 export const automationActionEnum = pgEnum("automation_action", [
   "notify",
   "create_task",
+]);
+export const inboxItemKindEnum = pgEnum("inbox_item_kind", [
+  "note",
+  "text",
+  "link",
+  "image",
+  "file",
+]);
+export const inboxItemStatusEnum = pgEnum("inbox_item_status", [
+  "pending",
+  "organized",
+  "discarded",
 ]);
 
 // ============================================================
@@ -320,9 +335,16 @@ export const notes = pgTable(
     body: text("body").notNull().default(""),
     tag: text("tag").notNull().default("Geral"),
     notebook: text("notebook").notNull().default("Pessoal"),
+    projectId: uuid("project_id").references(() => projects.id, {
+      onDelete: "set null",
+    }),
+    canvasData: jsonb("canvas_data").$type<CanvasDocument | null>(),
     ...timestamps(),
   },
-  (t) => [index("notes_user_id_idx").on(t.userId)],
+  (t) => [
+    index("notes_user_id_idx").on(t.userId),
+    index("notes_project_id_idx").on(t.projectId),
+  ],
 );
 
 export const goals = pgTable(
@@ -533,5 +555,46 @@ export const academicAssessments = pgTable(
     index("academic_assessments_user_date_idx").on(t.userId, t.date),
     index("academic_assessments_course_id_idx").on(t.courseId),
     check("academic_assessments_weight_check", sql`${t.weight} > 0`),
+  ],
+);
+
+// ============================================================
+// CAIXA DE ENTRADA (CAPTURA UNIVERSAL / TRIAGEM)
+// ============================================================
+
+export const inboxItems = pgTable(
+  "inbox_items",
+  {
+    id: idColumn(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: inboxItemKindEnum("kind").notNull(),
+    status: inboxItemStatusEnum("status").notNull().default("pending"),
+    title: text("title").notNull(),
+    content: text("content").notNull().default(""),
+    url: text("url"),
+    noteId: uuid("note_id").references(() => notes.id, {
+      onDelete: "set null",
+    }),
+    docId: uuid("doc_id").references(() => docs.id, {
+      onDelete: "set null",
+    }),
+    destination: text("destination"),
+    destinationId: uuid("destination_id"),
+    organizedAt: timestamp("organized_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    discardedAt: timestamp("discarded_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
+    ...timestamps(),
+  },
+  (t) => [
+    index("inbox_items_user_status_idx").on(t.userId, t.status),
+    index("inbox_items_note_id_idx").on(t.noteId),
+    index("inbox_items_doc_id_idx").on(t.docId),
   ],
 );

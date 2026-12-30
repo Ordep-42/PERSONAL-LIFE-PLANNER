@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import {
@@ -23,6 +23,7 @@ import {
   tasks,
   users,
 } from "@/db/schema";
+import { INBOX_NOTEBOOK } from "@/modules/canvas/types";
 import { defaultIntegration, defaultPreference } from "@/modules/core/defaults";
 import type {
   AcademicState,
@@ -440,11 +441,18 @@ export async function getProjectsForUser(userId: string) {
 }
 
 export async function getNotesForUser(userId: string) {
-  const rows = await db
-    .select()
-    .from(notes)
-    .where(eq(notes.userId, userId))
-    .orderBy(desc(notes.updatedAt));
+  const [rows, projectRows] = await Promise.all([
+    db
+      .select()
+      .from(notes)
+      .where(and(eq(notes.userId, userId), ne(notes.notebook, INBOX_NOTEBOOK)))
+      .orderBy(desc(notes.updatedAt)),
+    db
+      .select({ id: projects.id, name: projects.name })
+      .from(projects)
+      .where(eq(projects.userId, userId)),
+  ]);
+  const projectNames = new Map(projectRows.map((row) => [row.id, row.name]));
   return rows.map((row) => ({
     id: row.id,
     title: row.title,
@@ -452,7 +460,78 @@ export async function getNotesForUser(userId: string) {
     tag: row.tag,
     updated: formatDateTime(row.updatedAt),
     notebook: row.notebook,
+    project: row.projectId ? (projectNames.get(row.projectId) ?? "") : "",
+    canvasData: row.canvasData ?? null,
   }));
+}
+
+export async function getInboxNotesForUser(userId: string) {
+  const [noteRows, projectRows] = await Promise.all([
+    db
+      .select()
+      .from(notes)
+      .where(
+        and(eq(notes.userId, userId), eq(notes.notebook, "Caixa de entrada")),
+      )
+      .orderBy(desc(notes.updatedAt)),
+    db
+      .select({ id: projects.id, name: projects.name })
+      .from(projects)
+      .where(eq(projects.userId, userId))
+      .orderBy(asc(projects.name)),
+  ]);
+  const projectNames = new Map(projectRows.map((row) => [row.id, row.name]));
+  return {
+    notes: noteRows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      body: row.body,
+      tag: row.tag,
+      updated: formatDateTime(row.updatedAt),
+      notebook: row.notebook,
+      project: row.projectId ? (projectNames.get(row.projectId) ?? "") : "",
+      canvasData: row.canvasData ?? null,
+    })),
+    projects: projectRows,
+  };
+}
+
+export async function getNoteByIdForUser(userId: string, noteId: string) {
+  const [row] = await db
+    .select()
+    .from(notes)
+    .where(and(eq(notes.id, noteId), eq(notes.userId, userId)))
+    .limit(1);
+  if (!row) {
+    return null;
+  }
+  const projectRows = await db
+    .select({ id: projects.id, name: projects.name })
+    .from(projects)
+    .where(eq(projects.userId, userId))
+    .orderBy(asc(projects.name));
+  const projectNames = new Map(projectRows.map((p) => [p.id, p.name]));
+  return {
+    note: {
+      id: row.id,
+      title: row.title,
+      body: row.body,
+      tag: row.tag,
+      updated: formatDateTime(row.updatedAt),
+      notebook: row.notebook,
+      project: row.projectId ? (projectNames.get(row.projectId) ?? "") : "",
+      canvasData: row.canvasData ?? null,
+    },
+    projects: projectRows,
+  };
+}
+
+export async function getProjectOptionsForUser(userId: string) {
+  return db
+    .select({ id: projects.id, name: projects.name })
+    .from(projects)
+    .where(eq(projects.userId, userId))
+    .orderBy(asc(projects.name));
 }
 
 export async function getGoalsForUser(userId: string) {

@@ -1,3 +1,5 @@
+import type { CanvasDocument } from "@/modules/canvas/types";
+
 export type Task = {
   id: string;
   title: string;
@@ -30,6 +32,8 @@ export type Note = {
   tag: string;
   updated: string;
   notebook: string;
+  project?: string;
+  canvasData?: CanvasDocument | null;
 };
 
 export type Goal = {

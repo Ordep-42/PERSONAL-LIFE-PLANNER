@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { canvasDocumentSchema } from "@/modules/canvas/schema";
+
 export type ActionResult<T = void> =
   { ok: true; data: T } | { ok: false; error: string };
 
@@ -71,10 +73,21 @@ export const noteInputSchema = z.object({
   body: optionalText,
   tag: z.string().trim().min(1).max(80),
   notebook: z.string().trim().min(1).max(80),
+  project: z.string().max(200).optional(),
+  canvasData: canvasDocumentSchema.nullable().optional(),
 });
 
 export const updateNoteInputSchema = noteInputSchema.extend({
   id: z.uuid(),
+});
+
+export const saveCanvasNoteInputSchema = z.object({
+  id: z.uuid().optional(),
+  title: z.string().trim().min(1, "Informe um título.").max(200),
+  tag: z.string().trim().min(1).max(80),
+  notebook: z.string().trim().min(1).max(80),
+  project: z.string().max(200).optional(),
+  canvasData: canvasDocumentSchema,
 });
 
 export const goalInputSchema = z.object({
@@ -159,6 +172,7 @@ export type EventInput = z.infer<typeof eventInputSchema>;
 export type ProjectInput = z.infer<typeof projectInputSchema>;
 export type NoteInput = z.infer<typeof noteInputSchema>;
 export type UpdateNoteInput = z.infer<typeof updateNoteInputSchema>;
+export type SaveCanvasNoteInput = z.infer<typeof saveCanvasNoteInputSchema>;
 export type GoalInput = z.infer<typeof goalInputSchema>;
 export type HabitInput = z.infer<typeof habitInputSchema>;
 export type StudyInput = z.infer<typeof studyInputSchema>;
