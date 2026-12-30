@@ -91,6 +91,7 @@ export const canvasDocumentSchema = z.object({
   version: z.literal(1),
   paper: z.enum(["blank", "lined", "grid", "dotted"]),
   backgroundColor: z.string().max(40),
+  themeMode: z.enum(["system", "light", "dark"]).optional(),
   elements: z.array(canvasElementSchema).max(5_000),
   pages: z.array(canvasPageSchema).max(100).optional(),
 });

@@ -16,6 +16,8 @@ import {
   Lasso,
   Layers,
   Loader2,
+  Monitor,
+  Moon,
   Palette,
   Pen,
   PenTool,
@@ -24,6 +26,7 @@ import {
   Redo2,
   RotateCcw,
   Save,
+  Sun,
   Trash2,
   Type,
   Undo2,
@@ -39,15 +42,18 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useCanvasTheme } from "@/hooks/use-canvas-theme";
 import {
   deletePageAt,
   duplicatePageAt,
   insertPageAt,
   movePage,
 } from "@/modules/canvas/pages";
+import { adaptInkColor, unadaptInkColor } from "@/modules/canvas/theme";
 import {
   type CanvasDocument,
   type CanvasPage,
+  type CanvasThemeMode,
   type CanvasTool,
   createDefaultPage,
   DEFAULT_CANVAS_DOCUMENT,
@@ -180,6 +186,9 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
   const initialDoc = initialNote?.canvasData ?? DEFAULT_CANVAS_DOCUMENT;
   const [paper, setPaper] = useState<PaperStyle>(initialDoc.paper);
   const [backgroundColor] = useState(initialDoc.backgroundColor);
+  const [themeMode, setThemeMode] = useState<CanvasThemeMode>(
+    initialDoc.themeMode ?? "system",
+  );
   const [pages, setPages] = useState<CanvasPage[]>(() =>
     getDocumentPages(initialDoc),
   );
@@ -211,6 +220,16 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
   const [pendingScrollPage, setPendingScrollPage] = useState<number | null>(
     null,
   );
+
+  const canvasTheme = useCanvasTheme(themeMode);
+  const displayColor = adaptInkColor(color, canvasTheme.isDark, {
+    isHighlighter: tool === "highlighter",
+  });
+  const [hexInput, setHexInput] = useState(displayColor);
+
+  useEffect(() => {
+    setHexInput(displayColor);
+  }, [displayColor]);
 
   const allPalettes = [
     ...COLOR_PALETTES,
@@ -453,6 +472,7 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
         version: 1,
         paper,
         backgroundColor,
+        themeMode,
         elements: currentPages[0]?.elements ?? [],
         pages: currentPages,
       };
@@ -485,7 +505,7 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
         toast.success("Nota salva.");
       }
     },
-    [noteId, title, notebook, tag, project, paper, backgroundColor],
+    [noteId, title, notebook, tag, project, paper, backgroundColor, themeMode],
   );
 
   // Keyboard shortcuts
@@ -796,7 +816,7 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
                     <span
                       className="size-5 shrink-0 rounded-full border border-border"
                       style={{
-                        backgroundColor: color,
+                        backgroundColor: displayColor,
                         opacity: penOpacity,
                         transform: `scale(${Math.min(1, Math.max(0.25, strokeWidth / 16))})`,
                       }}
@@ -1105,20 +1125,31 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
               >
                 {(allPalettes[paletteIndex]?.colors ?? [])
                   .slice(0, 6)
-                  .map((swatch) => (
-                    <button
-                      key={swatch}
-                      type="button"
-                      aria-label={`Cor ${swatch}`}
-                      onClick={() => setColor(swatch)}
-                      className={`size-5 rounded-full border transition-transform ${
-                        color.toLowerCase() === swatch.toLowerCase()
-                          ? "scale-110 border-foreground ring-2 ring-ring/40"
-                          : "border-border"
-                      }`}
-                      style={{ backgroundColor: swatch }}
-                    />
-                  ))}
+                  .map((swatch) => {
+                    const activePal = allPalettes[paletteIndex];
+                    const displaySwatch = adaptInkColor(
+                      swatch,
+                      canvasTheme.isDark,
+                      {
+                        isHighlighter:
+                          tool === "highlighter" || activePal?.id === "pastel",
+                      },
+                    );
+                    return (
+                      <button
+                        key={swatch}
+                        type="button"
+                        aria-label={`Cor ${swatch}`}
+                        onClick={() => setColor(swatch)}
+                        className={`size-5 rounded-full border transition-transform ${
+                          color.toLowerCase() === swatch.toLowerCase()
+                            ? "scale-110 border-foreground ring-2 ring-ring/40"
+                            : "border-border"
+                        }`}
+                        style={{ backgroundColor: displaySwatch }}
+                      />
+                    );
+                  })}
               </div>
 
               <button
@@ -1175,7 +1206,7 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
             }
             className="inline-flex size-7 items-center justify-center rounded-full border border-border bg-background shadow-xs hover:bg-muted"
             style={{
-              boxShadow: `inset 0 0 0 2px ${color}`,
+              boxShadow: `inset 0 0 0 2px ${displayColor}`,
             }}
           >
             <Palette className="size-3.5 text-foreground" />
@@ -1194,7 +1225,7 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
                           onClick={() => setPaletteIndex(idx)}
                           className={`text-[11px] font-semibold transition-colors ${
                             paletteIndex === idx
-                              ? "text-primary"
+                              ? "text-accent-foreground"
                               : "text-muted-foreground hover:text-foreground"
                           }`}
                         >
@@ -1204,7 +1235,7 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
                           <button
                             type="button"
                             onClick={handleAddCustomColor}
-                            className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-primary hover:bg-accent"
+                            className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-accent-foreground hover:bg-accent"
                             title="Salvar cor atual na paleta personalizada"
                           >
                             <Plus className="size-3" />
@@ -1213,43 +1244,50 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
                         ) : null}
                       </div>
                       <div className="grid grid-cols-6 place-items-center gap-2 py-0.5">
-                        {pal.colors.map((swatch) => (
-                          <div
-                            key={swatch}
-                            className="group relative flex items-center justify-center"
-                          >
-                            <button
-                              type="button"
-                              aria-label={`Selecionar cor ${swatch}`}
-                              onClick={() => {
-                                setColor(swatch);
-                                setPaletteIndex(idx);
-                                if (!isCustom) {
-                                  setOpenMenu(null);
-                                }
-                              }}
-                              className={`size-6 rounded-full border transition-transform ${
-                                color.toLowerCase() === swatch.toLowerCase()
-                                  ? "scale-110 border-foreground ring-2 ring-ring/40"
-                                  : "border-border/80"
-                              }`}
-                              style={{ backgroundColor: swatch }}
-                            />
-                            {isCustom && customColors.length > 1 ? (
+                        {pal.colors.map((swatch) => {
+                          const displaySwatch = adaptInkColor(
+                            swatch,
+                            canvasTheme.isDark,
+                            { isHighlighter: pal.id === "pastel" },
+                          );
+                          return (
+                            <div
+                              key={swatch}
+                              className="group relative flex items-center justify-center"
+                            >
                               <button
                                 type="button"
-                                aria-label={`Remover cor ${swatch}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleRemoveCustomColor(swatch);
+                                aria-label={`Selecionar cor ${swatch}`}
+                                onClick={() => {
+                                  setColor(swatch);
+                                  setPaletteIndex(idx);
+                                  if (!isCustom) {
+                                    setOpenMenu(null);
+                                  }
                                 }}
-                                className="absolute -top-1 -right-1 hidden size-3.5 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-xs group-hover:flex hover:text-destructive"
-                              >
-                                <X className="size-2.5" />
-                              </button>
-                            ) : null}
-                          </div>
-                        ))}
+                                className={`size-6 rounded-full border transition-transform ${
+                                  color.toLowerCase() === swatch.toLowerCase()
+                                    ? "scale-110 border-foreground ring-2 ring-ring/40"
+                                    : "border-border/80"
+                                }`}
+                                style={{ backgroundColor: displaySwatch }}
+                              />
+                              {isCustom && customColors.length > 1 ? (
+                                <button
+                                  type="button"
+                                  aria-label={`Remover cor ${swatch}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleRemoveCustomColor(swatch);
+                                  }}
+                                  className="absolute -top-1 -right-1 hidden size-3.5 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-xs group-hover:flex hover:text-destructive"
+                                >
+                                  <X className="size-2.5" />
+                                </button>
+                              ) : null}
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   );
@@ -1259,20 +1297,32 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
                 <label
                   htmlFor="custom-hex-color"
                   className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border shadow-xs"
-                  style={{ backgroundColor: color }}
+                  style={{ backgroundColor: displayColor }}
                   title="Escolher cor livre"
                 >
                   <input
                     id="custom-hex-color"
                     type="color"
-                    value={color}
-                    onChange={(e) => setColor(e.target.value)}
+                    value={displayColor}
+                    onChange={(e) =>
+                      setColor(
+                        unadaptInkColor(e.target.value, canvasTheme.isDark),
+                      )
+                    }
                     className="sr-only"
                   />
                 </label>
                 <Input
-                  value={color}
-                  onChange={(e) => setColor(e.target.value)}
+                  value={hexInput}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setHexInput(next);
+                    if (/^#[0-9a-fA-F]{6}$/.test(next.trim())) {
+                      setColor(
+                        unadaptInkColor(next.trim(), canvasTheme.isDark),
+                      );
+                    }
+                  }}
                   className="h-7 font-mono text-xs"
                   maxLength={7}
                   aria-label="Código hexadecimal da cor"
@@ -1298,6 +1348,59 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
             </option>
           ))}
         </select>
+
+        {/* Per-note theme mode */}
+        <div
+          role="group"
+          aria-label="Tema da nota"
+          className="inline-flex h-7 items-center rounded-md border border-border bg-background p-0.5"
+        >
+          {(
+            [
+              {
+                value: "system",
+                icon: Monitor,
+                title: "Tema da nota: Automático (segue o app)",
+                label: "Tema automático da nota",
+              },
+              {
+                value: "light",
+                icon: Sun,
+                title: "Tema da nota: Claro",
+                label: "Modo claro da nota",
+              },
+              {
+                value: "dark",
+                icon: Moon,
+                title: "Tema da nota: Escuro",
+                label: "Modo escuro da nota",
+              },
+            ] as const
+          ).map((opt) => {
+            const Icon = opt.icon;
+            const active = themeMode === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                aria-label={opt.label}
+                aria-pressed={active}
+                title={opt.title}
+                onClick={() => {
+                  setThemeMode(opt.value);
+                  setSaveState("dirty");
+                }}
+                className={`inline-flex size-6 items-center justify-center rounded-sm transition-colors ${
+                  active
+                    ? "bg-accent text-accent-foreground shadow-xs"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                <Icon className="size-3.5" />
+              </button>
+            );
+          })}
+        </div>
 
         {/* Pages manager & quick add */}
         <div className="flex items-center gap-0.5">
@@ -1417,6 +1520,7 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
           pages={pages}
           paper={paper}
           backgroundColor={backgroundColor}
+          canvasTheme={canvasTheme}
           tool={tool}
           penTip={penTip}
           penOpacity={penOpacity}
@@ -1443,6 +1547,7 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
           pages={pages}
           paper={paper}
           backgroundColor={backgroundColor}
+          canvasTheme={canvasTheme}
           activePageIndex={activePageIndex}
           onClose={() => setIsPageManagerOpen(false)}
           onSelectPage={handleSelectPage}

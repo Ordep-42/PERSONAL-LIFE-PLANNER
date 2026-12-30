@@ -28,6 +28,11 @@ import {
   TEXT_TOP_MARGIN,
 } from "@/modules/canvas/text-pagination";
 import {
+  adaptInkColor,
+  type CanvasTheme,
+  resolveCanvasPageBackground,
+} from "@/modules/canvas/theme";
+import {
   type CanvasElement,
   type CanvasPage,
   type EraserAreaElement,
@@ -42,6 +47,7 @@ type PageManagerPanelProps = {
   pages: CanvasPage[];
   paper: PaperStyle;
   backgroundColor: string;
+  canvasTheme: CanvasTheme;
   activePageIndex: number;
   onClose: () => void;
   onSelectPage: (index: number) => void;
@@ -65,7 +71,6 @@ type DocTextMeta = Pick<
   | "align"
 >;
 
-const PAPER_LINE_COLOR = "#e2ddd3";
 const PAPER_LINE_SPACING = 36;
 const THUMB_GRID_SPACING = 64;
 
@@ -129,7 +134,7 @@ function toSvgPoints(points: number[]): string {
   return pairs.join(" ");
 }
 
-function renderThumbnailElement(el: CanvasElement) {
+function renderThumbnailElement(el: CanvasElement, isDark: boolean) {
   switch (el.type) {
     case "freehand": {
       const pathData = buildStrokePath(
@@ -146,7 +151,9 @@ function renderThumbnailElement(el: CanvasElement) {
         <path
           key={el.id}
           d={pathData}
-          fill={el.color}
+          fill={adaptInkColor(el.color, isDark, {
+            isHighlighter: el.tool === "highlighter",
+          })}
           fillOpacity={el.opacity}
           transform={buildTransform(el)}
         />
@@ -159,9 +166,11 @@ function renderThumbnailElement(el: CanvasElement) {
           width={el.width}
           height={el.height}
           rx={6}
-          stroke={el.stroke}
+          stroke={adaptInkColor(el.stroke, isDark)}
           strokeWidth={el.strokeWidth}
-          fill={el.fill === "transparent" ? "none" : el.fill}
+          fill={
+            el.fill === "transparent" ? "none" : adaptInkColor(el.fill, isDark)
+          }
           opacity={el.opacity}
           transform={buildTransform(el)}
         />
@@ -182,9 +191,13 @@ function renderThumbnailElement(el: CanvasElement) {
             cy={0}
             rx={Math.max(1, el.width / 2)}
             ry={Math.max(1, el.height / 2)}
-            stroke={el.stroke}
+            stroke={adaptInkColor(el.stroke, isDark)}
             strokeWidth={el.strokeWidth}
-            fill={el.fill === "transparent" ? "none" : el.fill}
+            fill={
+              el.fill === "transparent"
+                ? "none"
+                : adaptInkColor(el.fill, isDark)
+            }
             opacity={el.opacity}
           />
         </g>
@@ -201,10 +214,12 @@ function renderThumbnailElement(el: CanvasElement) {
           points={toSvgPoints(
             getPolygonShapePoints(el.type, el.width, el.height),
           )}
-          stroke={el.stroke}
+          stroke={adaptInkColor(el.stroke, isDark)}
           strokeWidth={el.strokeWidth}
           strokeLinejoin="round"
-          fill={el.fill === "transparent" ? "none" : el.fill}
+          fill={
+            el.fill === "transparent" ? "none" : adaptInkColor(el.fill, isDark)
+          }
           opacity={el.opacity}
           transform={buildTransform(el)}
         />
@@ -214,7 +229,7 @@ function renderThumbnailElement(el: CanvasElement) {
         <polyline
           key={el.id}
           points={toSvgPoints(el.points)}
-          stroke={el.stroke}
+          stroke={adaptInkColor(el.stroke, isDark)}
           strokeWidth={el.strokeWidth}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -224,17 +239,18 @@ function renderThumbnailElement(el: CanvasElement) {
       );
     case "arrow": {
       const head = getArrowHeadPoints(el.points);
+      const adaptedStroke = adaptInkColor(el.stroke, isDark);
       return (
         <g key={el.id} transform={buildTransform(el)}>
           <polyline
             points={toSvgPoints(el.points)}
-            stroke={el.stroke}
+            stroke={adaptedStroke}
             strokeWidth={el.strokeWidth}
             strokeLinecap="round"
             strokeLinejoin="round"
             fill="none"
           />
-          {head ? <polygon points={head} fill={el.stroke} /> : null}
+          {head ? <polygon points={head} fill={adaptedStroke} /> : null}
         </g>
       );
     }
@@ -252,6 +268,7 @@ type PageThumbnailProps = {
   page: CanvasPage;
   paper: PaperStyle;
   backgroundColor: string;
+  canvasTheme: CanvasTheme;
   textSlice: string;
   docTextMeta: DocTextMeta | null;
 };
@@ -260,9 +277,14 @@ const PageThumbnail = memo(function PageThumbnail({
   page,
   paper,
   backgroundColor,
+  canvasTheme,
   textSlice,
   docTextMeta,
 }: PageThumbnailProps) {
+  const effectivePageBg = resolveCanvasPageBackground(
+    backgroundColor,
+    canvasTheme,
+  );
   const rawId = useId();
   const uid = rawId.replace(/:/g, "");
   const dotPatternId = `dots-${uid}`;
@@ -350,7 +372,7 @@ const PageThumbnail = memo(function PageThumbnail({
               cx={THUMB_GRID_SPACING / 2}
               cy={THUMB_GRID_SPACING / 2}
               r={3}
-              fill="#cbc5b8"
+              fill={canvasTheme.paperDot}
             />
           </pattern>
         ) : null}
@@ -392,7 +414,7 @@ const PageThumbnail = memo(function PageThumbnail({
         ) : null}
       </defs>
 
-      <rect width={PAGE_WIDTH} height={PAGE_HEIGHT} fill={backgroundColor} />
+      <rect width={PAGE_WIDTH} height={PAGE_HEIGHT} fill={effectivePageBg} />
 
       {paper === "lined" ? (
         <g>
@@ -403,7 +425,7 @@ const PageThumbnail = memo(function PageThumbnail({
               y1={y}
               x2={PAGE_WIDTH}
               y2={y}
-              stroke={PAPER_LINE_COLOR}
+              stroke={canvasTheme.paperLine}
               strokeWidth={2}
             />
           ))}
@@ -412,7 +434,7 @@ const PageThumbnail = memo(function PageThumbnail({
             y1={0}
             x2={72}
             y2={PAGE_HEIGHT}
-            stroke="#e8c8c8"
+            stroke={canvasTheme.paperMargin}
             strokeWidth={2.5}
           />
         </g>
@@ -427,7 +449,7 @@ const PageThumbnail = memo(function PageThumbnail({
               y1={0}
               x2={x}
               y2={PAGE_HEIGHT}
-              stroke={PAPER_LINE_COLOR}
+              stroke={canvasTheme.paperLine}
               strokeWidth={2}
             />
           ))}
@@ -438,7 +460,7 @@ const PageThumbnail = memo(function PageThumbnail({
               y1={y}
               x2={PAGE_WIDTH}
               y2={y}
-              stroke={PAPER_LINE_COLOR}
+              stroke={canvasTheme.paperLine}
               strokeWidth={2}
             />
           ))}
@@ -465,7 +487,7 @@ const PageThumbnail = memo(function PageThumbnail({
             style={{
               fontFamily: docTextMeta.fontFamily,
               fontSize: docTextMeta.fontSize,
-              color: docTextMeta.fill,
+              color: adaptInkColor(docTextMeta.fill, canvasTheme.isDark),
               fontWeight: docTextMeta.bold ? 700 : 400,
               fontStyle: docTextMeta.italic ? "italic" : "normal",
               textDecoration: docTextMeta.underline ? "underline" : "none",
@@ -482,13 +504,17 @@ const PageThumbnail = memo(function PageThumbnail({
 
       {highlighters.length > 0 ? (
         <g mask={hlErasers.length > 0 ? `url(#${hlMaskId})` : undefined}>
-          {highlighters.map((el) => renderThumbnailElement(el))}
+          {highlighters.map((el) =>
+            renderThumbnailElement(el, canvasTheme.isDark),
+          )}
         </g>
       ) : null}
 
       {inksAndShapes.length > 0 ? (
         <g mask={allErasers.length > 0 ? `url(#${allMaskId})` : undefined}>
-          {inksAndShapes.map((el) => renderThumbnailElement(el))}
+          {inksAndShapes.map((el) =>
+            renderThumbnailElement(el, canvasTheme.isDark),
+          )}
         </g>
       ) : null}
     </svg>
@@ -514,6 +540,7 @@ export function PageManagerPanel({
   pages,
   paper,
   backgroundColor,
+  canvasTheme,
   activePageIndex,
   onClose,
   onSelectPage,
@@ -888,6 +915,7 @@ export function PageManagerPanel({
                           page={page}
                           paper={paper}
                           backgroundColor={backgroundColor}
+                          canvasTheme={canvasTheme}
                           textSlice={textSlice}
                           docTextMeta={docTextMeta}
                         />
@@ -1031,6 +1059,7 @@ export function PageManagerPanel({
                         page={page}
                         paper={paper}
                         backgroundColor={backgroundColor}
+                        canvasTheme={canvasTheme}
                         textSlice={textSlice}
                         docTextMeta={docTextMeta}
                       />

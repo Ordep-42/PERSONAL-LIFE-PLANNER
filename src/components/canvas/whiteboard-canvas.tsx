@@ -60,6 +60,12 @@ import {
   TEXT_TOP_MARGIN,
 } from "@/modules/canvas/text-pagination";
 import {
+  adaptInkColor,
+  type CanvasTheme,
+  resolveCanvasPageBackground,
+  unadaptInkColor,
+} from "@/modules/canvas/theme";
+import {
   type CanvasElement,
   type CanvasPage,
   type CanvasTool,
@@ -93,6 +99,7 @@ type WhiteboardCanvasProps = {
   pages: CanvasPage[];
   paper: PaperStyle;
   backgroundColor: string;
+  canvasTheme: CanvasTheme;
   tool: CanvasTool;
   penTip: PenTip;
   penOpacity: number;
@@ -169,7 +176,6 @@ type PinchState = {
   startPosY: number;
 };
 
-const PAPER_LINE_COLOR = "#e2ddd3";
 const PAPER_GRID_SPACING = 32;
 const PAPER_LINE_SPACING = 36;
 const HOLD_SNAP_DELAY_MS = 480;
@@ -194,7 +200,17 @@ function getTouchCenter(
   };
 }
 
-function PagePaperLines({ paper }: { paper: PaperStyle }) {
+function PagePaperLines({
+  paper,
+  lineColor,
+  marginColor,
+  dotColor,
+}: {
+  paper: PaperStyle;
+  lineColor: string;
+  marginColor: string;
+  dotColor: string;
+}) {
   const lines = useMemo(() => {
     const out: React.ReactNode[] = [];
     if (paper === "blank") {
@@ -211,7 +227,7 @@ function PagePaperLines({ paper }: { paper: PaperStyle }) {
           <Line
             key={`l-${y}`}
             points={[0, y, PAGE_WIDTH, y]}
-            stroke={PAPER_LINE_COLOR}
+            stroke={lineColor}
             strokeWidth={1}
             listening={false}
           />,
@@ -221,7 +237,7 @@ function PagePaperLines({ paper }: { paper: PaperStyle }) {
         <Line
           key="margin"
           points={[72, 0, 72, PAGE_HEIGHT]}
-          stroke="#e8c8c8"
+          stroke={marginColor}
           strokeWidth={1.25}
           listening={false}
         />,
@@ -239,7 +255,7 @@ function PagePaperLines({ paper }: { paper: PaperStyle }) {
           <Line
             key={`vx-${x}`}
             points={[x, 0, x, PAGE_HEIGHT]}
-            stroke={PAPER_LINE_COLOR}
+            stroke={lineColor}
             strokeWidth={1}
             listening={false}
           />,
@@ -254,7 +270,7 @@ function PagePaperLines({ paper }: { paper: PaperStyle }) {
           <Line
             key={`hy-${y}`}
             points={[0, y, PAGE_WIDTH, y]}
-            stroke={PAPER_LINE_COLOR}
+            stroke={lineColor}
             strokeWidth={1}
             listening={false}
           />,
@@ -276,14 +292,14 @@ function PagePaperLines({ paper }: { paper: PaperStyle }) {
             x={x}
             y={y}
             radius={1.5}
-            fill="#cbc5b8"
+            fill={dotColor}
             listening={false}
           />,
         );
       }
     }
     return out;
-  }, [paper]);
+  }, [paper, lineColor, marginColor, dotColor]);
 
   return <>{lines}</>;
 }
@@ -296,6 +312,7 @@ export const WhiteboardCanvas = forwardRef<
     pages,
     paper,
     backgroundColor,
+    canvasTheme,
     tool,
     penTip,
     penOpacity,
@@ -1432,7 +1449,7 @@ export const WhiteboardCanvas = forwardRef<
             const hex = `#${[r, g, b]
               .map((v) => v.toString(16).padStart(2, "0"))
               .join("")}`;
-            onPickColor(hex);
+            onPickColor(unadaptInkColor(hex, canvasTheme.isDark));
           }
         } catch {
           // ignore read error
@@ -2156,7 +2173,9 @@ export const WhiteboardCanvas = forwardRef<
           key={el.id}
           {...commonProps}
           data={pathData}
-          fill={el.color}
+          fill={adaptInkColor(el.color, canvasTheme.isDark, {
+            isHighlighter: el.tool === "highlighter",
+          })}
           opacity={el.opacity}
           hitStrokeWidth={4}
         />
@@ -2170,9 +2189,13 @@ export const WhiteboardCanvas = forwardRef<
           {...commonProps}
           width={el.width}
           height={el.height}
-          stroke={el.stroke}
+          stroke={adaptInkColor(el.stroke, canvasTheme.isDark)}
           strokeWidth={el.strokeWidth}
-          fill={el.fill === "transparent" ? undefined : el.fill}
+          fill={
+            el.fill === "transparent"
+              ? undefined
+              : adaptInkColor(el.fill, canvasTheme.isDark)
+          }
           cornerRadius={6}
         />
       );
@@ -2191,10 +2214,14 @@ export const WhiteboardCanvas = forwardRef<
           {...commonProps}
           closed
           points={getPolygonShapePoints(el.type, el.width, el.height)}
-          stroke={el.stroke}
+          stroke={adaptInkColor(el.stroke, canvasTheme.isDark)}
           strokeWidth={el.strokeWidth}
           lineJoin="round"
-          fill={el.fill === "transparent" ? undefined : el.fill}
+          fill={
+            el.fill === "transparent"
+              ? undefined
+              : adaptInkColor(el.fill, canvasTheme.isDark)
+          }
         />
       );
     }
@@ -2208,9 +2235,13 @@ export const WhiteboardCanvas = forwardRef<
           y={el.y + el.height / 2}
           radiusX={Math.max(1, el.width / 2)}
           radiusY={Math.max(1, el.height / 2)}
-          stroke={el.stroke}
+          stroke={adaptInkColor(el.stroke, canvasTheme.isDark)}
           strokeWidth={el.strokeWidth}
-          fill={el.fill === "transparent" ? undefined : el.fill}
+          fill={
+            el.fill === "transparent"
+              ? undefined
+              : adaptInkColor(el.fill, canvasTheme.isDark)
+          }
           onDragEnd={
             isDraft
               ? undefined
@@ -2234,7 +2265,7 @@ export const WhiteboardCanvas = forwardRef<
           key={el.id}
           {...commonProps}
           points={el.points}
-          stroke={el.stroke}
+          stroke={adaptInkColor(el.stroke, canvasTheme.isDark)}
           strokeWidth={el.strokeWidth}
           lineCap="round"
           lineJoin="round"
@@ -2244,13 +2275,14 @@ export const WhiteboardCanvas = forwardRef<
     }
 
     if (el.type === "arrow") {
+      const adaptedStroke = adaptInkColor(el.stroke, canvasTheme.isDark);
       return (
         <Arrow
           key={el.id}
           {...commonProps}
           points={el.points}
-          stroke={el.stroke}
-          fill={el.stroke}
+          stroke={adaptedStroke}
+          fill={adaptedStroke}
           strokeWidth={el.strokeWidth}
           pointerLength={12}
           pointerWidth={10}
@@ -2319,6 +2351,11 @@ export const WhiteboardCanvas = forwardRef<
     textStyle.italic,
   ]);
 
+  const effectivePageBg = resolveCanvasPageBackground(
+    backgroundColor,
+    canvasTheme,
+  );
+
   const cursorClass =
     isSpacePressed || tool === "hand"
       ? "cursor-grab active:cursor-grabbing"
@@ -2335,8 +2372,12 @@ export const WhiteboardCanvas = forwardRef<
   return (
     <div
       ref={containerRef}
-      className={`relative h-full w-full overflow-hidden bg-muted/60 select-none ${cursorClass}`}
-      style={{ touchAction: "none" }}
+      className={`relative h-full w-full overflow-hidden select-none ${cursorClass}`}
+      style={{
+        touchAction: "none",
+        backgroundColor: canvasTheme.backdrop,
+        colorScheme: canvasTheme.isDark ? "dark" : "light",
+      }}
       onPointerLeave={() => setEraserCursor(null)}
     >
       <Stage
@@ -2364,9 +2405,11 @@ export const WhiteboardCanvas = forwardRef<
                 name="paper-bg"
                 width={PAGE_WIDTH}
                 height={PAGE_HEIGHT}
-                fill={backgroundColor}
+                fill={effectivePageBg}
+                stroke={canvasTheme.pageBorder}
+                strokeWidth={canvasTheme.isDark ? 1 : 0}
                 cornerRadius={6}
-                shadowColor="rgba(0,0,0,0.12)"
+                shadowColor={canvasTheme.pageShadow}
                 shadowBlur={14}
                 shadowOffsetY={4}
                 listening={false}
@@ -2377,14 +2420,19 @@ export const WhiteboardCanvas = forwardRef<
                 clipWidth={PAGE_WIDTH}
                 clipHeight={PAGE_HEIGHT}
               >
-                <PagePaperLines paper={paper} />
+                <PagePaperLines
+                  paper={paper}
+                  lineColor={canvasTheme.paperLine}
+                  marginColor={canvasTheme.paperMargin}
+                  dotColor={canvasTheme.paperDot}
+                />
               </Group>
               <Text
                 text={`${pageIndex + 1} / ${pages.length}`}
                 x={PAGE_WIDTH - 68}
                 y={PAGE_HEIGHT - 28}
                 fontSize={12}
-                fill="#9ca3af"
+                fill={canvasTheme.pageNumber}
                 listening={false}
               />
             </Group>
@@ -2421,7 +2469,10 @@ export const WhiteboardCanvas = forwardRef<
                     }
                     textDecoration={documentTextEl.underline ? "underline" : ""}
                     align={documentTextEl.align}
-                    fill={documentTextEl.fill}
+                    fill={adaptInkColor(
+                      documentTextEl.fill,
+                      canvasTheme.isDark,
+                    )}
                     padding={0}
                     lineHeight={TEXT_LINE_HEIGHT}
                     listening={false}
@@ -2506,7 +2557,7 @@ export const WhiteboardCanvas = forwardRef<
           {lassoPoints && lassoPoints.length >= 2 ? (
             <Line
               points={lassoPoints.flat()}
-              stroke="#31563c"
+              stroke={canvasTheme.selection}
               strokeWidth={1.25 / effectiveScale}
               dash={[6 / effectiveScale, 4 / effectiveScale]}
               listening={false}
@@ -2518,8 +2569,8 @@ export const WhiteboardCanvas = forwardRef<
               y={Math.min(selectionBox.y1, selectionBox.y2)}
               width={Math.abs(selectionBox.x2 - selectionBox.x1)}
               height={Math.abs(selectionBox.y2 - selectionBox.y1)}
-              fill="rgba(49, 86, 60, 0.12)"
-              stroke="#31563c"
+              fill={canvasTheme.selectionFill}
+              stroke={canvasTheme.selection}
               strokeWidth={1.25 / effectiveScale}
               dash={[6 / effectiveScale, 4 / effectiveScale]}
               listening={false}
@@ -2532,9 +2583,9 @@ export const WhiteboardCanvas = forwardRef<
             padding={0}
             ignoreStroke
             shouldOverdrawWholeArea
-            borderStroke="#31563c"
-            anchorStroke="#31563c"
-            anchorFill="#ffffff"
+            borderStroke={canvasTheme.selection}
+            anchorStroke={canvasTheme.selection}
+            anchorFill={effectivePageBg}
             anchorSize={10}
             anchorCornerRadius={2}
             onDragEnd={() => {
@@ -2604,7 +2655,11 @@ export const WhiteboardCanvas = forwardRef<
                       aria-label={`Cor ${sw}`}
                       onClick={() => recolorSelected(sw)}
                       className="size-6 rounded-full border border-border transition-transform hover:scale-110"
-                      style={{ backgroundColor: sw }}
+                      style={{
+                        backgroundColor: adaptInkColor(sw, canvasTheme.isDark, {
+                          isHighlighter: sw === "#facc15",
+                        }),
+                      }}
                     />
                   ))}
                 </div>
@@ -2921,7 +2976,9 @@ export const WhiteboardCanvas = forwardRef<
                       ? "scale-110 border-foreground ring-1 ring-ring"
                       : "border-border"
                   }`}
-                  style={{ backgroundColor: sw }}
+                  style={{
+                    backgroundColor: adaptInkColor(sw, canvasTheme.isDark),
+                  }}
                 />
               ))}
             </div>
@@ -3154,7 +3211,7 @@ export const WhiteboardCanvas = forwardRef<
                 fontStyle: textStyle.italic ? "italic" : "normal",
                 textDecoration: textStyle.underline ? "underline" : "none",
                 textAlign: textStyle.align,
-                color: textStyle.fill,
+                color: adaptInkColor(textStyle.fill, canvasTheme.isDark),
                 lineHeight: TEXT_LINE_HEIGHT,
                 touchAction: "none",
               }}

@@ -172,6 +172,108 @@
     var(--badge-low-fg-dark)
   );
 
+  /* Canvas / quadro branco de notas */
+  --canvas-backdrop: light-dark(
+    color-mix(in srgb, var(--app-palette-primary) 9%, #efefe9),
+    color-mix(in srgb, var(--app-palette-primary) 6%, #242424)
+  );
+  --canvas-page-bg: light-dark(
+    #fffdf9,
+    color-mix(in srgb, var(--app-palette-primary) 5%, var(--base-surface-dark))
+  );
+  --canvas-page-border: light-dark(transparent, var(--app-border));
+  --canvas-page-shadow: light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.45));
+  --canvas-paper-line: light-dark(
+    #e2ddd3,
+    color-mix(
+      in srgb,
+      var(--app-palette-primary) 16%,
+      rgba(255, 255, 255, 0.12)
+    )
+  );
+  --canvas-paper-margin: light-dark(
+    #e8c8c8,
+    color-mix(in srgb, #f87171 30%, transparent)
+  );
+  --canvas-paper-dot: light-dark(
+    #cbc5b8,
+    color-mix(
+      in srgb,
+      var(--app-palette-primary) 22%,
+      rgba(255, 255, 255, 0.24)
+    )
+  );
+  --canvas-page-number: light-dark(#9ca3af, var(--app-muted));
+  --canvas-selection: var(--app-primary-text);
+  --canvas-selection-fill: color-mix(
+    in srgb,
+    var(--app-primary-text) 14%,
+    transparent
+  );
+
+  /* Notificações / Sonner toasts (opacos, derivados da paleta global) */
+  --toast-success-bg: var(--app-accent);
+  --toast-success-border: color-mix(
+    in srgb,
+    var(--app-primary) 32%,
+    var(--app-border)
+  );
+  --toast-success-text: var(--app-primary-text);
+  --toast-info-bg: light-dark(
+    color-mix(
+      in srgb,
+      var(--badge-blue-bg-light) 45%,
+      var(--base-surface-light)
+    ),
+    color-mix(
+      in srgb,
+      var(--badge-blue-tint-dark) 22%,
+      var(--base-surface-dark)
+    )
+  );
+  --toast-info-border: color-mix(
+    in srgb,
+    var(--badge-blue-fg) 28%,
+    var(--app-border)
+  );
+  --toast-info-text: var(--badge-blue-fg);
+  --toast-warning-bg: light-dark(
+    color-mix(
+      in srgb,
+      var(--badge-medium-bg-light) 40%,
+      var(--base-surface-light)
+    ),
+    color-mix(
+      in srgb,
+      var(--badge-medium-tint-dark) 20%,
+      var(--base-surface-dark)
+    )
+  );
+  --toast-warning-border: color-mix(
+    in srgb,
+    var(--badge-medium-fg) 30%,
+    var(--app-border)
+  );
+  --toast-warning-text: var(--badge-medium-fg);
+  --toast-error-bg: light-dark(
+    color-mix(
+      in srgb,
+      var(--badge-high-bg-light) 45%,
+      var(--base-surface-light)
+    ),
+    color-mix(
+      in srgb,
+      var(--badge-high-tint-dark) 22%,
+      var(--base-surface-dark)
+    )
+  );
+  --toast-error-border: color-mix(
+    in srgb,
+    var(--badge-high-fg) 30%,
+    var(--app-border)
+  );
+  --toast-error-text: var(--badge-high-fg);
+
   /* 5. Tokens shadcn/ui (mapeados aos tokens semânticos) */
   --background: var(--app-bg);
   --foreground: var(--app-text);

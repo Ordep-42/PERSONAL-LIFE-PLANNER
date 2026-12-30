@@ -1,5 +1,7 @@
 export type PaperStyle = "blank" | "lined" | "grid" | "dotted";
 
+export type CanvasThemeMode = "system" | "light" | "dark";
+
 export type PenTip = "ballpoint" | "fountain" | "brush" | "calligraphy";
 
 export type HighlighterTip = "flat" | "round";
@@ -104,6 +106,7 @@ export type CanvasDocument = {
   version: 1;
   paper: PaperStyle;
   backgroundColor: string;
+  themeMode?: CanvasThemeMode;
   elements: CanvasElement[];
   pages?: CanvasPage[];
 };
@@ -126,6 +129,7 @@ export const DEFAULT_CANVAS_DOCUMENT: CanvasDocument = {
   version: 1,
   paper: "lined",
   backgroundColor: "#fffdf9",
+  themeMode: "system",
   elements: [],
   pages: [createDefaultPage()],
 };
