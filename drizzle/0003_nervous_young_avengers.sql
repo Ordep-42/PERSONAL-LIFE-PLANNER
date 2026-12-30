@@ -1,0 +1,1 @@
+ALTER TYPE "public"."palette" ADD VALUE 'ametyst' BEFORE 'custom';

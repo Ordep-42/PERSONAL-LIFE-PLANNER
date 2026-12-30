@@ -1,19 +1,16 @@
-"use client";
-
-import { Target, Trash2 } from "lucide-react";
-
-import {
-  Empty,
-  iconButtonClass,
-  PageHeading,
-  PanelTitle,
-  surfaceClass,
-} from "@/components/ui";
+import { EmptyState } from "@/components/app/empty-state";
+import { GoalItem } from "@/components/app/goal-item";
+import { PageHeading } from "@/components/app/page-heading";
+import { Card, CardContent } from "@/components/ui/card";
+import { requireUserId } from "@/modules/auth/session";
 import { findNavItem } from "@/modules/core/navigation";
-import { usePlanner } from "@/modules/core/planner-context";
+import { getGoalsForUser } from "@/modules/planner/queries";
 
-export default function GoalsPage() {
-  const { goals, openCreate, updateGoalProgress, remove } = usePlanner();
+import { GoalDialog } from "./goal-dialog";
+
+export default async function GoalsPage() {
+  const userId = await requireUserId();
+  const goals = await getGoalsForUser(userId);
   const item = findNavItem("/metas");
 
   return (
@@ -21,65 +18,28 @@ export default function GoalsPage() {
       <PageHeading
         title={item.label}
         description={item.description}
-        actionLabel={item.addLabel}
-        onAction={() => openCreate("goal")}
+        action={<GoalDialog />}
       />
-      <section className={`${surfaceClass} p-5 sm:p-6`}>
-        <PanelTitle
-          title="Objetivos em acompanhamento"
-          sub="Atualize o progresso conforme avançar."
-        />
-        <div className="space-y-4">
-          {goals.map((g) => (
-            <div
-              key={g.id}
-              className="flex flex-wrap items-center gap-4 rounded-2xl border border-[var(--app-border)] p-4"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--app-accent)] text-[var(--app-primary-text)]">
-                <Target size={18} />
-              </div>
-              <div className="min-w-48 flex-1">
-                <b className="block text-sm font-semibold text-[var(--app-text)]">
-                  {g.title}
-                </b>
-                <span className="text-xs text-[var(--app-muted)]">{g.why}</span>
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--app-surface-muted)]">
-                  <i
-                    className="block h-full rounded-full bg-[var(--app-primary)]"
-                    style={{ width: `${g.progress}%` }}
-                  />
-                </div>
-                <small className="mt-1 block text-[11px] text-[var(--app-muted)]">
-                  {g.target}
-                </small>
-              </div>
-              <strong className="w-12 text-right text-lg font-bold text-[var(--app-text)]">
-                {g.progress}%
-              </strong>
-              <input
-                aria-label="Progresso"
-                type="range"
-                min="0"
-                max="100"
-                value={g.progress}
-                className="w-32"
-                onChange={(e) =>
-                  updateGoalProgress(g.id, Number(e.target.value))
-                }
-              />
-              <button
-                type="button"
-                className={iconButtonClass}
-                aria-label="Excluir meta"
-                onClick={() => remove("goals", g.id)}
-              >
-                <Trash2 size={15} />
-              </button>
-            </div>
-          ))}
-        </div>
-        {goals.length === 0 ? <Empty text="Nenhuma meta cadastrada." /> : null}
-      </section>
+      <Card>
+        <CardContent className="p-5 sm:p-6">
+          <div className="mb-4">
+            <h3 className="text-base font-bold tracking-tight text-foreground">
+              Objetivos em acompanhamento
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Atualize o progresso conforme avançar.
+            </p>
+          </div>
+          <div className="space-y-4">
+            {goals.map((goal) => (
+              <GoalItem key={goal.id} goal={goal} />
+            ))}
+          </div>
+          {goals.length === 0 ? (
+            <EmptyState text="Nenhuma meta cadastrada." />
+          ) : null}
+        </CardContent>
+      </Card>
     </div>
   );
 }

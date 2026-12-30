@@ -1,281 +1,396 @@
-"use client";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
 
-import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
-import { useState } from "react";
-
+import { DeleteRecordButton } from "@/components/app/delete-record-button";
+import { PageHeading } from "@/components/app/page-heading";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { requireUserId } from "@/modules/auth/session";
 import {
-  cx,
-  iconButtonClass,
-  PageHeading,
-  surfaceClass,
-} from "@/components/ui";
+  addDays,
+  calendarHref,
+  type CalendarView,
+  dateFromString,
+  daysInMonth,
+  firstWeekdayOffset,
+  getCalendarRange,
+  navigationDates,
+  parseCalendarView,
+  parseDateParam,
+  startOfWeek,
+  toDateString,
+} from "@/modules/core/calendar";
 import { findNavItem } from "@/modules/core/navigation";
-import { usePlanner } from "@/modules/core/planner-context";
 import { fmtDate, today } from "@/modules/core/utils";
+import { getCalendarData } from "@/modules/planner/queries";
 
-type CalendarMode = "Mês" | "Semana" | "Agenda" | "Ano";
+import { EventDialog } from "./event-dialog";
 
-export default function CalendarPage() {
-  const { tasks, events, openCreate, remove } = usePlanner();
-  const [month, setMonth] = useState(new Date());
-  const [calendarMode, setCalendarMode] = useState<CalendarMode>("Mês");
+const VIEWS: ReadonlyArray<{ value: CalendarView; label: string }> = [
+  { value: "mes", label: "Mês" },
+  { value: "semana", label: "Semana" },
+  { value: "agenda", label: "Agenda" },
+  { value: "ano", label: "Ano" },
+];
+
+export default async function CalendarPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; date?: string }>;
+}) {
+  const params = await searchParams;
+  const view = parseCalendarView(params.view);
+  const anchorString = parseDateParam(params.date);
+  const anchorDate = dateFromString(anchorString);
+  const range = getCalendarRange(view, anchorDate);
+  const userId = await requireUserId();
+  const { events, tasks, kinds } = await getCalendarData(
+    userId,
+    range.from,
+    range.to,
+  );
   const item = findNavItem("/calendario");
+  const nav = navigationDates(view, anchorDate);
+  const previousHref = calendarHref(view, nav.previous);
+  const nextHref = calendarHref(view, nav.next);
+  const todayHref = calendarHref(view);
 
-  const monthPrefix = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
-  const userEvents = events.filter((e) => e.date.startsWith(monthPrefix));
-  const firstDay =
-    (new Date(month.getFullYear(), month.getMonth(), 1).getDay() + 6) % 7;
-  const maxDay = new Date(
-    month.getFullYear(),
-    month.getMonth() + 1,
-    0,
-  ).getDate();
+  const title =
+    view === "ano"
+      ? String(anchorDate.getFullYear())
+      : view === "semana"
+        ? `${fmtDate(range.from)} – ${fmtDate(range.to)}`
+        : anchorDate.toLocaleDateString("pt-BR", {
+            month: "long",
+            year: "numeric",
+          });
 
-  const shiftMonth = (delta: number) => {
-    setMonth(new Date(month.getFullYear(), month.getMonth() + delta, 1));
+  const maxDay = daysInMonth(anchorDate);
+  const firstDay = firstWeekdayOffset(anchorDate);
+
+  const dayList =
+    view === "semana"
+      ? Array.from({ length: 7 }, (_, index) =>
+          toDateString(addDays(startOfWeek(anchorDate), index)),
+        )
+      : view === "agenda"
+        ? Array.from({ length: maxDay }, (_, index) =>
+            toDateString(
+              new Date(
+                anchorDate.getFullYear(),
+                anchorDate.getMonth(),
+                index + 1,
+              ),
+            ),
+          )
+        : [];
+
+  type Entry = {
+    key: string;
+    kind: "event" | "task";
+    id: string;
+    date: string;
+    time: string;
+    title: string;
+    detail: string;
+    done: boolean;
   };
+
+  const entries: Entry[] = [
+    ...events.map((event) => ({
+      key: `event-${event.id}`,
+      kind: "event" as const,
+      id: event.id,
+      date: event.date,
+      time: event.time,
+      title: event.title,
+      detail: event.kind,
+      done: false,
+    })),
+    ...tasks.map((task) => ({
+      key: `task-${task.id}`,
+      kind: "task" as const,
+      id: task.id,
+      date: task.date,
+      time: "",
+      title: task.title,
+      detail: `Tarefa · ${task.category}`,
+      done: task.done,
+    })),
+  ].sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      a.time.localeCompare(b.time) ||
+      a.title.localeCompare(b.title),
+  );
 
   return (
     <div>
       <PageHeading
         title={item.label}
         description={item.description}
-        actionLabel={item.addLabel}
-        onAction={() => openCreate("event")}
+        action={<EventDialog kinds={kinds} />}
       />
-      <section className={`${surfaceClass} p-5 sm:p-6`}>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h3 className="text-lg font-bold text-[var(--app-text)] capitalize">
-              {month.toLocaleDateString("pt-BR", {
-                month: "long",
-                year: "numeric",
-              })}
-            </h3>
-            <p className="mt-1 text-sm text-[var(--app-muted)]">
-              Eventos e prazos registrados no seu calendário.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="inline-flex rounded-full border border-[var(--app-border)] bg-[var(--app-surface-muted)] p-1">
-              {(["Mês", "Semana", "Agenda", "Ano"] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  className={cx(
-                    "rounded-full px-3 py-1.5 text-xs font-semibold transition",
-                    calendarMode === mode
-                      ? "bg-[var(--app-surface)] text-[var(--app-primary-text)] shadow-sm"
-                      : "text-[var(--app-muted)] hover:text-[var(--app-text)]",
-                  )}
-                  onClick={() => setCalendarMode(mode)}
-                >
-                  {mode}
-                </button>
-              ))}
+      <Card>
+        <CardContent className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h3 className="text-lg font-bold text-foreground capitalize">
+                {title}
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Eventos e prazos registrados no seu calendário.
+              </p>
             </div>
-            <div className="inline-flex items-center gap-1 rounded-full border border-[var(--app-border)] bg-[var(--app-surface)] p-1">
-              <button
-                type="button"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--app-muted)] hover:bg-[var(--app-surface-muted)]"
-                aria-label="Mês anterior"
-                onClick={() => shiftMonth(-1)}
-              >
-                <ChevronLeft size={17} />
-              </button>
-              <button
-                type="button"
-                className="rounded-full px-3 py-1.5 text-xs font-semibold text-[var(--app-text)] hover:bg-[var(--app-surface-muted)]"
-                onClick={() => setMonth(new Date())}
-              >
-                Hoje
-              </button>
-              <button
-                type="button"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--app-muted)] hover:bg-[var(--app-surface-muted)]"
-                aria-label="Próximo mês"
-                onClick={() => shiftMonth(1)}
-              >
-                <ChevronRight size={17} />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {calendarMode === "Mês" ? (
-          <div className="mt-6 grid grid-cols-7 gap-1.5">
-            {["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"].map((day) => (
-              <div
-                key={day}
-                className="pb-1 text-center text-[10px] font-semibold tracking-[0.12em] text-[var(--app-muted)]"
-              >
-                {day}
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="inline-flex rounded-full border border-border bg-muted p-1">
+                {VIEWS.map((option) => (
+                  <Button
+                    key={option.value}
+                    asChild
+                    size="sm"
+                    variant={view === option.value ? "secondary" : "ghost"}
+                    className="rounded-full"
+                  >
+                    <Link
+                      href={calendarHref(option.value, anchorString)}
+                      aria-current={view === option.value ? "page" : undefined}
+                    >
+                      {option.label}
+                    </Link>
+                  </Button>
+                ))}
               </div>
-            ))}
-            {Array.from({ length: 42 }, (_, i) => {
-              const dt = i - firstDay + 1;
-              const valid = dt > 0 && dt <= maxDay;
-              const ds = valid
-                ? `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}-${String(dt).padStart(2, "0")}`
-                : "";
-              const ev = events.filter((e) => e.date === ds);
-              const ts = tasks.filter((t) => t.date === ds);
-              return (
-                <div
-                  key={valid ? ds : `empty-${dt}`}
-                  className={cx(
-                    "min-h-20 rounded-xl border p-1.5 sm:min-h-24",
-                    valid
-                      ? "border-[var(--app-border)] bg-[var(--app-surface)]"
-                      : "border-transparent bg-[var(--app-surface-muted)]/30",
-                    ds === today() &&
-                      "border-[var(--app-primary)] ring-1 ring-[var(--app-primary)]/30",
-                  )}
+              <div className="inline-flex items-center gap-1 rounded-full border border-border bg-card p-1">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="rounded-full"
+                  aria-label="Período anterior"
+                  asChild
                 >
-                  <span className="block text-xs font-semibold text-[var(--app-muted)]">
-                    {valid ? dt : ""}
-                  </span>
-                  <div className="mt-1 space-y-1">
-                    {ev.slice(0, 3).map((e) => (
-                      <small
-                        key={e.id}
-                        title={e.title}
-                        className="block truncate rounded-md bg-[var(--app-accent)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--app-primary-text)]"
-                      >
-                        {e.time} {e.title}
-                      </small>
-                    ))}
-                    {ts.slice(0, 2).map((t) => (
-                      <small
-                        key={t.id}
-                        className="block truncate rounded-md bg-[var(--app-surface-muted)] px-1.5 py-0.5 text-[10px] text-[var(--app-muted)]"
-                      >
-                        {t.title}
-                      </small>
-                    ))}
+                  <Link href={previousHref}>
+                    <ChevronLeft className="size-4" />
+                  </Link>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="rounded-full"
+                  asChild
+                >
+                  <Link href={todayHref}>Hoje</Link>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="rounded-full"
+                  aria-label="Próximo período"
+                  asChild
+                >
+                  <Link href={nextHref}>
+                    <ChevronRight className="size-4" />
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {view === "mes" ? (
+            <div className="mt-6 grid grid-cols-7 gap-1.5">
+              {["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"].map((day) => (
+                <div
+                  key={day}
+                  className="pb-1 text-center text-[10px] font-semibold tracking-[0.12em] text-muted-foreground"
+                >
+                  {day}
+                </div>
+              ))}
+              {Array.from({ length: 42 }, (_, index) => {
+                const dayNumber = index - firstDay + 1;
+                const valid = dayNumber > 0 && dayNumber <= maxDay;
+                const ds = valid
+                  ? toDateString(
+                      new Date(
+                        anchorDate.getFullYear(),
+                        anchorDate.getMonth(),
+                        dayNumber,
+                      ),
+                    )
+                  : "";
+                const dayEvents = valid
+                  ? events.filter((event) => event.date === ds)
+                  : [];
+                const dayTasks = valid
+                  ? tasks.filter((task) => task.date === ds)
+                  : [];
+                return (
+                  <div
+                    key={valid ? ds : `empty-${index}`}
+                    className={
+                      valid
+                        ? `min-h-20 rounded-xl border p-1.5 sm:min-h-24 ${
+                            ds === today()
+                              ? "border-primary bg-card ring-1 ring-primary/30"
+                              : "border-border bg-card"
+                          }`
+                        : "min-h-20 rounded-xl border border-transparent bg-muted/30 p-1.5 sm:min-h-24"
+                    }
+                  >
+                    <span className="block text-xs font-semibold text-muted-foreground">
+                      {valid ? dayNumber : ""}
+                    </span>
+                    <div className="mt-1 space-y-1">
+                      {dayEvents.slice(0, 3).map((event) => (
+                        <small
+                          key={event.id}
+                          title={event.title}
+                          className="block truncate rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-medium text-accent-foreground"
+                        >
+                          {event.time} {event.title}
+                        </small>
+                      ))}
+                      {dayTasks.slice(0, 2).map((task) => (
+                        <small
+                          key={task.id}
+                          title={task.title}
+                          className={
+                            task.done
+                              ? "block truncate rounded-md bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground line-through"
+                              : "block truncate rounded-md bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                          }
+                        >
+                          {task.title}
+                        </small>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : view === "ano" ? (
+            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {Array.from({ length: 12 }, (_, index) => {
+                const monthDate = new Date(anchorDate.getFullYear(), index, 1);
+                const prefix = toDateString(monthDate).slice(0, 7);
+                const eventCount = events.filter((event) =>
+                  event.date.startsWith(prefix),
+                ).length;
+                const taskCount = tasks.filter((task) =>
+                  task.date.startsWith(prefix),
+                ).length;
+                return (
+                  <Link
+                    key={prefix}
+                    href={calendarHref("mes", toDateString(monthDate))}
+                    className="rounded-2xl border border-border bg-card p-4 text-left transition hover:border-primary/40 hover:bg-muted"
+                  >
+                    <b className="block text-sm font-semibold text-foreground capitalize">
+                      {monthDate.toLocaleDateString("pt-BR", {
+                        month: "long",
+                      })}
+                    </b>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {eventCount} {eventCount === 1 ? "evento" : "eventos"},{" "}
+                      {taskCount} {taskCount === 1 ? "tarefa" : "tarefas"}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="mt-6 space-y-2">
+              {dayList.map((ds) => (
+                <div
+                  key={ds}
+                  className="flex flex-wrap items-start gap-3 rounded-2xl border border-border bg-card p-3"
+                >
+                  <b className="w-32 shrink-0 text-xs font-semibold text-muted-foreground">
+                    {fmtDate(ds)}
+                  </b>
+                  <div className="flex flex-1 flex-wrap gap-2 text-xs">
+                    {events
+                      .filter((event) => event.date === ds)
+                      .map((event) => (
+                        <span
+                          key={event.id}
+                          className="rounded-full bg-accent px-2.5 py-1 font-medium text-accent-foreground"
+                        >
+                          {event.time} · {event.title}
+                        </span>
+                      ))}
+                    {tasks
+                      .filter((task) => task.date === ds)
+                      .map((task) => (
+                        <span
+                          key={task.id}
+                          className={
+                            task.done
+                              ? "rounded-full bg-muted px-2.5 py-1 text-muted-foreground line-through"
+                              : "rounded-full bg-muted px-2.5 py-1 text-muted-foreground"
+                          }
+                        >
+                          • {task.title}
+                        </span>
+                      ))}
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        ) : calendarMode === "Ano" ? (
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {Array.from({ length: 12 }, (_, i) => {
-              const monthDate = new Date(month.getFullYear(), i, 1);
-              const count = events.filter(
-                (e) => Number(e.date.slice(5, 7)) === monthDate.getMonth() + 1,
-              ).length;
-              return (
-                <button
-                  key={monthDate.toISOString()}
-                  type="button"
-                  className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] p-4 text-left transition hover:border-[var(--app-primary)]/40 hover:bg-[var(--app-surface-muted)]"
-                  onClick={() => {
-                    setMonth(monthDate);
-                    setCalendarMode("Mês");
-                  }}
-                >
-                  <b className="block text-sm font-semibold text-[var(--app-text)] capitalize">
-                    {monthDate.toLocaleDateString("pt-BR", { month: "long" })}
-                  </b>
-                  <span className="mt-1 block text-xs text-[var(--app-muted)]">
-                    {count} eventos
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="mt-6 space-y-2">
-            {(calendarMode === "Semana"
-              ? Array.from({ length: 7 }, (_, i) => {
-                  const d = new Date(
-                    month.getFullYear(),
-                    month.getMonth(),
-                    month.getDate() - ((month.getDay() + 6) % 7) + i,
-                  );
-                  return d.toLocaleDateString("en-CA");
-                })
-              : Array.from({ length: 30 }, (_, i) => {
-                  const d = new Date(
-                    month.getFullYear(),
-                    month.getMonth(),
-                    i + 1,
-                  );
-                  return d.toLocaleDateString("en-CA");
-                })
-            ).map((ds) => (
-              <div
-                key={ds}
-                className="flex flex-wrap items-start gap-3 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] p-3"
-              >
-                <b className="w-32 shrink-0 text-xs font-semibold text-[var(--app-muted)]">
-                  {fmtDate(ds)}
-                </b>
-                <div className="flex flex-1 flex-wrap gap-2 text-xs">
-                  {events
-                    .filter((e) => e.date === ds)
-                    .map((e) => (
-                      <span
-                        key={e.id}
-                        className="rounded-full bg-[var(--app-accent)] px-2.5 py-1 font-medium text-[var(--app-primary-text)]"
-                      >
-                        {e.time} · {e.title}
-                      </span>
-                    ))}
-                  {tasks
-                    .filter((t) => t.date === ds && !t.done)
-                    .map((t) => (
-                      <span
-                        key={t.id}
-                        className="rounded-full bg-[var(--app-surface-muted)] px-2.5 py-1 text-[var(--app-muted)]"
-                      >
-                        • {t.title}
-                      </span>
-                    ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
 
-        <div className="mt-6 border-t border-[var(--app-border)] pt-4">
-          <h4 className="mb-3 text-sm font-bold text-[var(--app-text)]">
-            Eventos e tarefas do período
-          </h4>
-          <div className="space-y-2">
-            {userEvents.map((e) => (
-              <div
-                key={e.id}
-                className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--app-border)] p-3 text-sm"
-              >
-                <b className="text-xs font-semibold text-[var(--app-primary-text)]">
-                  {fmtDate(e.date)} · {e.time}
-                </b>
-                <span className="flex-1 font-medium text-[var(--app-text)]">
-                  {e.title}
-                </span>
-                <small className="text-xs text-[var(--app-muted)]">
-                  {e.kind}
-                </small>
-                <button
-                  type="button"
-                  className={iconButtonClass}
-                  aria-label="Excluir evento"
-                  onClick={() => remove("events", e.id)}
+          <div className="mt-6 border-t border-border pt-4">
+            <h4 className="mb-3 text-sm font-bold text-foreground">
+              Eventos e tarefas do período
+            </h4>
+            <div className="space-y-2">
+              {entries.map((entry) => (
+                <div
+                  key={entry.key}
+                  className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3 text-sm"
                 >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            ))}
-            {userEvents.length === 0 ? (
-              <p className="text-sm text-[var(--app-muted)]">
-                Nenhum evento neste período.
-              </p>
-            ) : null}
+                  <b className="text-xs font-semibold text-accent-foreground">
+                    {fmtDate(entry.date)}
+                    {entry.time ? ` · ${entry.time}` : ""}
+                  </b>
+                  <span
+                    className={
+                      entry.done
+                        ? "flex-1 font-medium text-muted-foreground line-through"
+                        : "flex-1 font-medium text-foreground"
+                    }
+                  >
+                    {entry.title}
+                  </span>
+                  <small className="text-xs text-muted-foreground">
+                    {entry.detail}
+                  </small>
+                  <DeleteRecordButton
+                    entityKey={entry.kind === "event" ? "events" : "tasks"}
+                    id={entry.id}
+                    ariaLabel={
+                      entry.kind === "event"
+                        ? "Excluir evento"
+                        : "Excluir tarefa"
+                    }
+                    title={
+                      entry.kind === "event"
+                        ? "Excluir evento?"
+                        : "Excluir tarefa?"
+                    }
+                    description={`"${entry.title}" será removido permanentemente.`}
+                  />
+                </div>
+              ))}
+              {entries.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Nenhum evento ou tarefa neste período.
+                </p>
+              ) : null}
+            </div>
           </div>
-        </div>
-      </section>
+        </CardContent>
+      </Card>
     </div>
   );
 }
