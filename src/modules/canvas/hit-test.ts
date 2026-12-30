@@ -130,7 +130,10 @@ function polylineIntersectsRect(
   }
   if (closed && pts.length > 2) {
     const last = pts[pts.length - 1];
-    if (last && segmentIntersectsRect(last[0], last[1], first[0], first[1], rect)) {
+    if (
+      last &&
+      segmentIntersectsRect(last[0], last[1], first[0], first[1], rect)
+    ) {
       return true;
     }
   }

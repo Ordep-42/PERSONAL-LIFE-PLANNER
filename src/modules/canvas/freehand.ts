@@ -57,6 +57,7 @@ export function buildStrokePath(
   tool: "pen" | "highlighter",
   size: number,
   tip?: PenTip | HighlighterTip,
+  streamline?: number,
 ): string {
   if (points.length === 0) {
     return "";
@@ -131,6 +132,12 @@ export function buildStrokePath(
         };
         break;
     }
+  }
+
+  if (streamline !== undefined) {
+    options.streamline = streamline;
+    options.smoothing =
+      streamline === 0 ? 0.1 : Math.min(0.75, 0.15 + streamline * 0.75);
   }
 
   const outline = getStroke(points, options);

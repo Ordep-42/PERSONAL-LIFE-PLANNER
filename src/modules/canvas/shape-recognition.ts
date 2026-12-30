@@ -554,11 +554,7 @@ export function interpolateStraightPoints(
   const out: StrokePoint[] = [];
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
-    out.push([
-      startX + (endX - startX) * t,
-      startY + (endY - startY) * t,
-      0.5,
-    ]);
+    out.push([startX + (endX - startX) * t, startY + (endY - startY) * t, 0.5]);
   }
   return out;
 }

@@ -14,6 +14,7 @@ import {
   Hand,
   Highlighter,
   Lasso,
+  Layers,
   Loader2,
   Palette,
   Pen,
@@ -38,7 +39,12 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { createElementId } from "@/modules/canvas/freehand";
+import {
+  deletePageAt,
+  duplicatePageAt,
+  insertPageAt,
+  movePage,
+} from "@/modules/canvas/pages";
 import {
   type CanvasDocument,
   type CanvasPage,
@@ -59,7 +65,9 @@ import {
   saveCanvasNoteAction,
 } from "@/modules/planner/actions";
 
+import { PageManagerPanel } from "./page-manager-panel";
 import {
+  DEFAULT_ZOOM,
   MAX_ZOOM,
   MIN_ZOOM,
   type WhiteboardCanvasHandle,
@@ -195,9 +203,14 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
   const [paletteIndex, setPaletteIndex] = useState(0);
   const paletteSwipeStartXRef = useRef<number | null>(null);
   const [strokeWidth, setStrokeWidth] = useState(4);
-  const [zoom, setZoom] = useState(MIN_ZOOM);
+  const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
+  const [isPageManagerOpen, setIsPageManagerOpen] = useState(false);
+  const [activePageIndex, setActivePageIndex] = useState(0);
+  const [pendingScrollPage, setPendingScrollPage] = useState<number | null>(
+    null,
+  );
 
   const allPalettes = [
     ...COLOR_PALETTES,
@@ -338,10 +351,94 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
     });
   }, []);
 
+  useEffect(() => {
+    if (pendingScrollPage === null) {
+      return;
+    }
+    canvasRef.current?.scrollToPage(pendingScrollPage, pages.length);
+    setPendingScrollPage(null);
+  }, [pendingScrollPage, pages.length]);
+
+  const handleTogglePageManager = () => {
+    setIsPageManagerOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setOpenMenu(null);
+        if (tool === "text") {
+          setTool("hand");
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleInsertPageAt = useCallback(
+    (insertIndex: number) => {
+      const next = insertPageAt(pagesRef.current, insertIndex);
+      commitPages(next);
+      setSelectedIds([]);
+      setPendingScrollPage(insertIndex);
+      toast.success(`Página ${insertIndex + 1} inserida.`);
+    },
+    [commitPages],
+  );
+
+  const handleDuplicatePage = useCallback(
+    (index: number) => {
+      const next = duplicatePageAt(pagesRef.current, index);
+      if (next === pagesRef.current) {
+        return;
+      }
+      commitPages(next);
+      setSelectedIds([]);
+      setPendingScrollPage(index + 1);
+      toast.success(`Página ${index + 1} duplicada.`);
+    },
+    [commitPages],
+  );
+
+  const handleDeletePage = useCallback(
+    (index: number) => {
+      if (pagesRef.current.length <= 1) {
+        return;
+      }
+      const next = deletePageAt(pagesRef.current, index);
+      if (next === pagesRef.current) {
+        return;
+      }
+      commitPages(next);
+      setSelectedIds([]);
+      setPendingScrollPage(Math.min(index, next.length - 1));
+      toast.success(`Página ${index + 1} excluída.`, {
+        action: {
+          label: "Desfazer",
+          onClick: handleUndo,
+        },
+      });
+    },
+    [commitPages, handleUndo],
+  );
+
+  const handleMovePage = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      const next = movePage(pagesRef.current, fromIndex, toIndex);
+      if (next === pagesRef.current) {
+        return;
+      }
+      commitPages(next);
+      setSelectedIds([]);
+      setPendingScrollPage(toIndex);
+    },
+    [commitPages],
+  );
+
+  const handleSelectPage = useCallback((index: number) => {
+    canvasRef.current?.scrollToPage(index);
+    setActivePageIndex(index);
+  }, []);
+
   const handleAddPage = () => {
-    const nextPage = createDefaultPage(createElementId("page"));
-    commitPages([...pagesRef.current, nextPage]);
-    toast.success(`Página ${pagesRef.current.length + 1} adicionada.`);
+    handleInsertPageAt(pagesRef.current.length);
   };
 
   const handleSave = useCallback(
@@ -471,7 +568,7 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
   const handleSimpleToolClick = (target: CanvasTool) => {
     setTool(target);
     setOpenMenu(null);
-    if (target === "hand") {
+    if (target === "hand" || target === "text") {
       setSelectedIds([]);
     }
   };
@@ -1003,7 +1100,7 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
               </button>
 
               <div
-                className="flex items-center gap-1 px-0.5"
+                className="flex items-center gap-1.5 px-1.5 py-0.5"
                 title={`Paleta: ${allPalettes[paletteIndex]?.label ?? ""} (arraste ou use as setas)`}
               >
                 {(allPalettes[paletteIndex]?.colors ?? [])
@@ -1086,7 +1183,7 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
 
           {openMenu === "color" ? (
             <div className="absolute top-full left-0 z-40 mt-2 w-64 rounded-xl border border-border bg-popover p-3 shadow-xl">
-              <div className="max-h-72 space-y-2.5 overflow-y-auto pr-0.5">
+              <div className="max-h-72 space-y-2.5 overflow-y-auto px-1.5 py-1">
                 {allPalettes.map((pal, idx) => {
                   const isCustom = pal.id === "personalizada";
                   return (
@@ -1115,9 +1212,12 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
                           </button>
                         ) : null}
                       </div>
-                      <div className="grid grid-cols-6 gap-2">
+                      <div className="grid grid-cols-6 place-items-center gap-2 py-0.5">
                         {pal.colors.map((swatch) => (
-                          <div key={swatch} className="group relative">
+                          <div
+                            key={swatch}
+                            className="group relative flex items-center justify-center"
+                          >
                             <button
                               type="button"
                               aria-label={`Selecionar cor ${swatch}`}
@@ -1199,21 +1299,40 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
           ))}
         </select>
 
-        {/* Add page */}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="h-7 px-2 text-xs"
-          onClick={handleAddPage}
-          title="Adicionar nova página"
-        >
-          <FilePlus2 className="size-3.5" />
-          <span className="hidden sm:inline">Página</span>
-          <span className="text-[11px] text-muted-foreground">
-            ({pages.length})
-          </span>
-        </Button>
+        {/* Pages manager & quick add */}
+        <div className="flex items-center gap-0.5">
+          <Button
+            type="button"
+            variant={isPageManagerOpen ? "default" : "outline"}
+            size="sm"
+            className="h-7 px-2 text-xs"
+            onClick={handleTogglePageManager}
+            title="Gerenciar páginas"
+          >
+            <Layers className="size-3.5" />
+            <span className="hidden sm:inline">Páginas</span>
+            <span
+              className={`text-[11px] ${
+                isPageManagerOpen
+                  ? "text-primary-foreground/80"
+                  : "text-muted-foreground"
+              }`}
+            >
+              ({pages.length})
+            </span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="size-7"
+            onClick={handleAddPage}
+            title="Adicionar nova página ao final"
+            aria-label="Adicionar nova página"
+          >
+            <FilePlus2 className="size-3.5" />
+          </Button>
+        </div>
 
         {/* Right actions: Undo/Redo, Zoom (no zoom-out below 100%), Clear */}
         <div className="ml-auto flex items-center gap-0.5">
@@ -1251,7 +1370,7 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
             onClick={() =>
               setZoom((z) => Math.max(MIN_ZOOM, Number((z - 0.2).toFixed(2))))
             }
-            title="Reduzir zoom (mínimo 100%)"
+            title="Reduzir zoom (mínimo 40%)"
           >
             <ZoomOut className="size-4" />
           </Button>
@@ -1316,7 +1435,21 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
           selectionMode={selectionMode}
           onPickColor={handlePickColor}
           onCommitPages={commitPages}
-          onAutoSwitchSelect={() => setTool("select")}
+          onExitTextMode={() => setTool("hand")}
+          onActivePageChange={setActivePageIndex}
+        />
+        <PageManagerPanel
+          open={isPageManagerOpen}
+          pages={pages}
+          paper={paper}
+          backgroundColor={backgroundColor}
+          activePageIndex={activePageIndex}
+          onClose={() => setIsPageManagerOpen(false)}
+          onSelectPage={handleSelectPage}
+          onInsertPageAt={handleInsertPageAt}
+          onDuplicatePage={handleDuplicatePage}
+          onDeletePage={handleDeletePage}
+          onMovePage={handleMovePage}
         />
       </div>
     </div>

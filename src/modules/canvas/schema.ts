@@ -25,6 +25,7 @@ const freehandElementSchema = baseElementSchema.extend({
   color: z.string().max(40),
   size: z.number().finite().min(1).max(120),
   opacity: z.number().finite().min(0.05).max(1),
+  streamline: z.number().finite().min(0).max(0.95).optional(),
 });
 
 const eraserAreaElementSchema = baseElementSchema.extend({

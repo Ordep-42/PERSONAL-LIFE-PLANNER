@@ -40,6 +40,7 @@ export type FreehandElement = BaseElement & {
   color: string;
   size: number;
   opacity: number;
+  streamline?: number;
 };
 
 export type EraserAreaElement = BaseElement & {
@@ -113,7 +114,7 @@ export type CanvasDocument = {
  */
 export const PAGE_WIDTH = 800;
 export const PAGE_HEIGHT = 1280;
-export const PAGE_GAP = 32;
+export const PAGE_GAP = 16;
 
 export const INBOX_NOTEBOOK = "Caixa de entrada";
 
