@@ -6,9 +6,12 @@ export type HighlighterTip = "flat" | "round";
 
 export type EraserMode = "stroke" | "area";
 
+export type SelectionMode = "lasso" | "rect";
+
 export type CanvasTool =
   | "hand"
   | "select"
+  | "eyedropper"
   | "pen"
   | "highlighter"
   | "eraser"
@@ -47,7 +50,14 @@ export type EraserAreaElement = BaseElement & {
 };
 
 export type ShapeElement = BaseElement & {
-  type: "rect" | "ellipse" | "triangle";
+  type:
+    | "rect"
+    | "ellipse"
+    | "triangle"
+    | "diamond"
+    | "pentagon"
+    | "hexagon"
+    | "star";
   width: number;
   height: number;
   stroke: string;
@@ -70,6 +80,7 @@ export type TextElement = BaseElement & {
   fontSize: number;
   fontFamily: string;
   fill: string;
+  backgroundColor?: string;
   bold: boolean;
   italic: boolean;
   underline: boolean;

@@ -9,43 +9,44 @@ export function getSvgPathFromStroke(
   closed = true,
 ): string {
   const len = points.length;
-  if (len < 4) {
+  if (len < 2) {
     return "";
   }
 
-  const [ax, ay] = points[0] ?? [];
-  const [bx, by] = points[1] ?? [];
-  const [cx, cy] = points[2] ?? [];
-
+  const [x0, y0] = points[0] ?? [];
+  const [x1, y1] = points[1] ?? [];
   if (
-    ax === undefined ||
-    ay === undefined ||
-    bx === undefined ||
-    by === undefined ||
-    cx === undefined ||
-    cy === undefined
+    x0 === undefined ||
+    y0 === undefined ||
+    x1 === undefined ||
+    y1 === undefined
   ) {
     return "";
   }
 
-  let result = `M${ax.toFixed(2)},${ay.toFixed(2)} Q${bx.toFixed(2)},${by.toFixed(2)} ${average(bx, cx).toFixed(2)},${average(by, cy).toFixed(2)} T`;
+  const startX = closed ? average(x0, x1) : x0;
+  const startY = closed ? average(y0, y1) : y0;
+  let result = `M${startX.toFixed(2)},${startY.toFixed(2)}`;
 
-  for (let i = 2, max = len - 1; i < max; i++) {
-    const [p1x, p1y] = points[i] ?? [];
-    const [p2x, p2y] = points[i + 1] ?? [];
+  const count = closed ? len : len - 1;
+  for (let i = 0; i < count; i++) {
+    const [cx, cy] = points[i] ?? [];
+    const [nx, ny] = points[(i + 1) % len] ?? [];
     if (
-      p1x === undefined ||
-      p1y === undefined ||
-      p2x === undefined ||
-      p2y === undefined
+      cx === undefined ||
+      cy === undefined ||
+      nx === undefined ||
+      ny === undefined
     ) {
       continue;
     }
-    result += `${average(p1x, p2x).toFixed(2)},${average(p1y, p2y).toFixed(2)} `;
+    const mx = average(cx, nx);
+    const my = average(cy, ny);
+    result += ` Q${cx.toFixed(2)},${cy.toFixed(2)} ${mx.toFixed(2)},${my.toFixed(2)}`;
   }
 
   if (closed) {
-    result += "Z";
+    result += " Z";
   }
 
   return result;

@@ -1,6 +1,6 @@
 "use client";
 
-import Konva from "konva";
+import type Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import {
   AlignCenter,
@@ -8,7 +8,13 @@ import {
   AlignRight,
   Bold,
   Check,
+  ClipboardPaste,
+  Copy,
+  CopyPlus,
   Italic,
+  List,
+  ListChecks,
+  Palette,
   Trash2,
   Underline,
   X,
@@ -38,6 +44,12 @@ import {
 
 import { buildStrokePath, createElementId } from "@/modules/canvas/freehand";
 import {
+  elementIntersectsLasso,
+  elementIntersectsRect,
+} from "@/modules/canvas/hit-test";
+import {
+  getPolygonShapePoints,
+  interpolateStraightPoints,
   recognizeHeldShape,
   recognizeStraightLinePoints,
 } from "@/modules/canvas/shape-recognition";
@@ -55,6 +67,7 @@ import {
   PAGE_WIDTH,
   type PaperStyle,
   type PenTip,
+  type SelectionMode,
   type ShapeElement,
   type TextElement,
 } from "@/modules/canvas/types";
@@ -86,6 +99,8 @@ type WhiteboardCanvasProps = {
   onZoomChange: (zoom: number) => void;
   selectedIds: string[];
   onSelectIds: (ids: string[]) => void;
+  selectionMode: SelectionMode;
+  onPickColor: (hex: string) => void;
   onCommitPages: (pages: CanvasPage[]) => void;
   onAutoSwitchSelect: () => void;
 };
@@ -96,12 +111,19 @@ type ViewportSize = {
 };
 
 type DraftState =
-  | { kind: "freehand"; pageIndex: number; element: FreehandElement }
+  | {
+      kind: "freehand";
+      pageIndex: number;
+      element: FreehandElement;
+      snappedLine?: { startX: number; startY: number };
+    }
   | { kind: "eraser_area"; pageIndex: number; element: EraserAreaElement }
   | {
       kind: "snapped";
       pageIndex: number;
       element: ShapeElement | LinearElement;
+      anchorX: number;
+      anchorY: number;
     }
   | {
       kind: "shape";
@@ -270,6 +292,8 @@ export const WhiteboardCanvas = forwardRef<
     onZoomChange,
     selectedIds,
     onSelectIds,
+    selectionMode,
+    onPickColor,
     onCommitPages,
     onAutoSwitchSelect,
   },
@@ -322,6 +346,16 @@ export const WhiteboardCanvas = forwardRef<
     y2: number;
   } | null>(null);
   selectionBoxRef.current = selectionBox;
+  const [lassoPoints, setLassoPoints] = useState<Array<
+    [number, number]
+  > | null>(null);
+  const lassoPointsRef = useRef<Array<[number, number]> | null>(null);
+  lassoPointsRef.current = lassoPoints;
+  const [clipboard, setClipboard] = useState<
+    Array<{ pageIndex: number; element: CanvasElement }>
+  >([]);
+  const pasteCountRef = useRef(0);
+  const [showStylePopover, setShowStylePopover] = useState(false);
   const [eraserCursor, setEraserCursor] = useState<{
     x: number;
     y: number;
@@ -414,7 +448,8 @@ export const WhiteboardCanvas = forwardRef<
           const straightPoints = recognizeStraightLinePoints(
             current.element.points,
           );
-          if (straightPoints) {
+          const first = straightPoints?.[0];
+          if (straightPoints && first) {
             try {
               navigator.vibrate?.(15);
             } catch {
@@ -427,6 +462,7 @@ export const WhiteboardCanvas = forwardRef<
                 ...current.element,
                 points: straightPoints,
               },
+              snappedLine: { startX: first[0], startY: first[1] },
             });
           }
           return;
@@ -442,10 +478,21 @@ export const WhiteboardCanvas = forwardRef<
           } catch {
             // ignore unsupported vibration API
           }
+          let anchorX = 0;
+          let anchorY = 0;
+          if ("points" in snapped) {
+            anchorX = snapped.points[0] ?? 0;
+            anchorY = snapped.points[1] ?? 0;
+          } else {
+            anchorX = snapped.x + snapped.width / 2;
+            anchorY = snapped.y + snapped.height / 2;
+          }
           setDraft({
             kind: "snapped",
             pageIndex: current.pageIndex,
             element: snapped,
+            anchorX,
+            anchorY,
           });
         }
       }, HOLD_SNAP_DELAY_MS);
@@ -467,6 +514,194 @@ export const WhiteboardCanvas = forwardRef<
     },
     [onCommitPages],
   );
+
+  const recolorSelected = useCallback(
+    (nextColor: string) => {
+      if (selectedIds.length === 0) {
+        return;
+      }
+      const idSet = new Set(selectedIds);
+      const next = pagesRef.current.map((page) => ({
+        ...page,
+        elements: page.elements.map((el) => {
+          if (!idSet.has(el.id)) {
+            return el;
+          }
+          if (el.type === "freehand") {
+            return { ...el, color: nextColor };
+          }
+          if (el.type === "text") {
+            return { ...el, fill: nextColor };
+          }
+          if (el.type === "eraser_area") {
+            return el;
+          }
+          return { ...el, stroke: nextColor };
+        }),
+      }));
+      onCommitPages(next);
+    },
+    [selectedIds, onCommitPages],
+  );
+
+  const resizeStrokeSelected = useCallback(
+    (delta: number) => {
+      if (selectedIds.length === 0) {
+        return;
+      }
+      const idSet = new Set(selectedIds);
+      const next = pagesRef.current.map((page) => ({
+        ...page,
+        elements: page.elements.map((el) => {
+          if (!idSet.has(el.id)) {
+            return el;
+          }
+          if (el.type === "freehand") {
+            return { ...el, size: Math.min(24, Math.max(1, el.size + delta)) };
+          }
+          if (
+            el.type === "rect" ||
+            el.type === "ellipse" ||
+            el.type === "triangle" ||
+            el.type === "diamond" ||
+            el.type === "pentagon" ||
+            el.type === "hexagon" ||
+            el.type === "star" ||
+            el.type === "line" ||
+            el.type === "arrow"
+          ) {
+            return {
+              ...el,
+              strokeWidth: Math.min(24, Math.max(1, el.strokeWidth + delta)),
+            };
+          }
+          return el;
+        }),
+      }));
+      onCommitPages(next);
+    },
+    [selectedIds, onCommitPages],
+  );
+
+  const cloneElementWithOffset = (
+    el: CanvasElement,
+    offset: number,
+  ): CanvasElement => {
+    const newId = createElementId(el.type === "freehand" ? el.tool : el.type);
+    if (el.type === "freehand") {
+      return {
+        ...el,
+        id: newId,
+        x: Math.min(PAGE_WIDTH - 20, el.x + offset),
+        y: Math.min(PAGE_HEIGHT - 20, el.y + offset),
+        points: el.points.map(([px, py, pr]) => [px, py, pr]),
+      };
+    }
+    if (el.type === "line" || el.type === "arrow") {
+      return {
+        ...el,
+        id: newId,
+        x: Math.min(PAGE_WIDTH - 20, el.x + offset),
+        y: Math.min(PAGE_HEIGHT - 20, el.y + offset),
+        points: [...el.points],
+      };
+    }
+    if (el.type === "eraser_area") {
+      return {
+        ...el,
+        id: newId,
+        points: el.points.map(([px, py, pr]) => [px, py, pr]),
+      };
+    }
+    return {
+      ...el,
+      id: newId,
+      x: Math.min(PAGE_WIDTH - 20, el.x + offset),
+      y: Math.min(PAGE_HEIGHT - 20, el.y + offset),
+    };
+  };
+
+  const duplicateSelected = useCallback(() => {
+    if (selectedIds.length === 0) {
+      return;
+    }
+    const idSet = new Set(selectedIds);
+    const createdIds: string[] = [];
+    const next = pagesRef.current.map((page) => {
+      const additions: CanvasElement[] = [];
+      for (const el of page.elements) {
+        if (idSet.has(el.id) && el.type !== "eraser_area") {
+          const clone = cloneElementWithOffset(el, 24);
+          createdIds.push(clone.id);
+          additions.push(clone);
+        }
+      }
+      if (additions.length === 0) {
+        return page;
+      }
+      return { ...page, elements: [...page.elements, ...additions] };
+    });
+    if (createdIds.length > 0) {
+      onCommitPages(next);
+      onSelectIds(createdIds);
+    }
+  }, [selectedIds, onCommitPages, onSelectIds]);
+
+  const copySelected = useCallback(() => {
+    if (selectedIds.length === 0) {
+      return;
+    }
+    const idSet = new Set(selectedIds);
+    const copied: Array<{ pageIndex: number; element: CanvasElement }> = [];
+    pagesRef.current.forEach((page, pageIndex) => {
+      for (const el of page.elements) {
+        if (idSet.has(el.id) && el.type !== "eraser_area") {
+          copied.push({ pageIndex, element: cloneElementWithOffset(el, 0) });
+        }
+      }
+    });
+    if (copied.length > 0) {
+      setClipboard(copied);
+      pasteCountRef.current = 0;
+    }
+  }, [selectedIds]);
+
+  const pasteClipboard = useCallback(() => {
+    if (clipboard.length === 0) {
+      return;
+    }
+    pasteCountRef.current += 1;
+    const offset = 24 * Math.min(6, pasteCountRef.current);
+    const createdIds: string[] = [];
+    const next = pagesRef.current.map((page, pageIndex) => {
+      const additions = clipboard
+        .filter((entry) => entry.pageIndex === pageIndex)
+        .map((entry) => {
+          const clone = cloneElementWithOffset(entry.element, offset);
+          createdIds.push(clone.id);
+          return clone;
+        });
+      if (additions.length === 0) {
+        return page;
+      }
+      return { ...page, elements: [...page.elements, ...additions] };
+    });
+    if (createdIds.length === 0 && pagesRef.current[0]) {
+      const additions = clipboard.map((entry) => {
+        const clone = cloneElementWithOffset(entry.element, offset);
+        createdIds.push(clone.id);
+        return clone;
+      });
+      next[0] = {
+        ...pagesRef.current[0],
+        elements: [...pagesRef.current[0].elements, ...additions],
+      };
+    }
+    if (createdIds.length > 0) {
+      onCommitPages(next);
+      onSelectIds(createdIds);
+    }
+  }, [clipboard, onCommitPages, onSelectIds]);
 
   const deleteElementById = useCallback(
     (id: string) => {
@@ -525,7 +760,26 @@ export const WhiteboardCanvas = forwardRef<
       if (e.key === "Escape") {
         setEditingText(null);
         setSelectionBox(null);
+        setLassoPoints(null);
+        setShowStylePopover(false);
         onSelectIds([]);
+      }
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      const inInput =
+        tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && !editingText && !inInput) {
+        const lower = e.key.toLowerCase();
+        if (lower === "c" && selectedIds.length > 0) {
+          e.preventDefault();
+          copySelected();
+        } else if (lower === "v" && clipboard.length > 0) {
+          e.preventDefault();
+          pasteClipboard();
+        } else if (lower === "d" && selectedIds.length > 0) {
+          e.preventDefault();
+          duplicateSelected();
+        }
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -540,7 +794,16 @@ export const WhiteboardCanvas = forwardRef<
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [selectedIds, editingText, deleteElementsByIds, onSelectIds]);
+  }, [
+    selectedIds,
+    editingText,
+    clipboard.length,
+    deleteElementsByIds,
+    onSelectIds,
+    copySelected,
+    pasteClipboard,
+    duplicateSelected,
+  ]);
 
   useEffect(() => {
     const tr = transformerRef.current;
@@ -680,6 +943,7 @@ export const WhiteboardCanvas = forwardRef<
       isPanningRef.current = false;
       panStartRef.current = null;
       setSelectionBox(null);
+      setLassoPoints(null);
       setDraft(null);
       const t1 = touches[0];
       const t2 = touches[1];
@@ -770,15 +1034,53 @@ export const WhiteboardCanvas = forwardRef<
     const { pageIndex, localY } = getPageAtWorldY(world.y);
     const localX = Math.min(PAGE_WIDTH, Math.max(0, world.x));
 
+    if (tool === "eyedropper") {
+      const stage = stageRef.current;
+      if (stage) {
+        try {
+          const canvas = stage.toCanvas({ pixelRatio: 1 });
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            const px = Math.min(
+              canvas.width - 1,
+              Math.max(0, Math.round(world.rawX)),
+            );
+            const py = Math.min(
+              canvas.height - 1,
+              Math.max(0, Math.round(world.rawY)),
+            );
+            const data = ctx.getImageData(px, py, 1, 1).data;
+            const r = data[0] ?? 0;
+            const g = data[1] ?? 0;
+            const b = data[2] ?? 0;
+            const hex = `#${[r, g, b]
+              .map((v) => v.toString(16).padStart(2, "0"))
+              .join("")}`;
+            onPickColor(hex);
+          }
+        } catch {
+          // ignore read error
+        }
+      }
+      return;
+    }
+
     if (tool === "select") {
       if (clickedOnTransformer) {
         return;
       }
       if (clickedOnEmpty) {
         onSelectIds([]);
-        const box = { x1: world.x, y1: world.y, x2: world.x, y2: world.y };
-        selectionBoxRef.current = box;
-        setSelectionBox(box);
+        setShowStylePopover(false);
+        if (selectionMode === "lasso") {
+          const pts: Array<[number, number]> = [[world.x, world.y]];
+          lassoPointsRef.current = pts;
+          setLassoPoints(pts);
+        } else {
+          const box = { x1: world.x, y1: world.y, x2: world.x, y2: world.y };
+          selectionBoxRef.current = box;
+          setSelectionBox(box);
+        }
       }
       return;
     }
@@ -931,6 +1233,19 @@ export const WhiteboardCanvas = forwardRef<
       setEraserCursor(null);
     }
 
+    if (lassoPointsRef.current) {
+      const last = lassoPointsRef.current[lassoPointsRef.current.length - 1];
+      if (!last || Math.hypot(world.x - last[0], world.y - last[1]) >= 4) {
+        const next: Array<[number, number]> = [
+          ...lassoPointsRef.current,
+          [world.x, world.y],
+        ];
+        lassoPointsRef.current = next;
+        setLassoPoints(next);
+      }
+      return;
+    }
+
     if (selectionBoxRef.current) {
       const next = {
         ...selectionBoxRef.current,
@@ -976,7 +1291,44 @@ export const WhiteboardCanvas = forwardRef<
     );
 
     if (current.kind === "snapped") {
-      // Allow subtle adjustments? Keep snapped cleanly until pointer up
+      if ("points" in current.element) {
+        let tx = localX;
+        let ty = localY;
+        if (evt.shiftKey) {
+          const dx = localX - current.anchorX;
+          const dy = localY - current.anchorY;
+          const len = Math.hypot(dx, dy);
+          const angle =
+            Math.round(Math.atan2(dy, dx) / (Math.PI / 12)) * (Math.PI / 12);
+          tx = current.anchorX + Math.cos(angle) * len;
+          ty = current.anchorY + Math.sin(angle) * len;
+        }
+        setDraft({
+          ...current,
+          element: {
+            ...current.element,
+            points: [current.anchorX, current.anchorY, tx, ty],
+          },
+        });
+      } else {
+        let halfW = Math.max(12, Math.abs(localX - current.anchorX));
+        let halfH = Math.max(12, Math.abs(localY - current.anchorY));
+        if (evt.shiftKey) {
+          const s = Math.max(halfW, halfH);
+          halfW = s;
+          halfH = s;
+        }
+        setDraft({
+          ...current,
+          element: {
+            ...current.element,
+            x: current.anchorX - halfW,
+            y: current.anchorY - halfH,
+            width: halfW * 2,
+            height: halfH * 2,
+          },
+        });
+      }
       return;
     }
 
@@ -992,6 +1344,33 @@ export const WhiteboardCanvas = forwardRef<
     }
 
     if (current.kind === "freehand") {
+      if (current.snappedLine) {
+        let tx = localX;
+        let ty = localY;
+        if (evt.shiftKey) {
+          const dx = localX - current.snappedLine.startX;
+          const dy = localY - current.snappedLine.startY;
+          const len = Math.hypot(dx, dy);
+          const angle =
+            Math.round(Math.atan2(dy, dx) / (Math.PI / 12)) * (Math.PI / 12);
+          tx = current.snappedLine.startX + Math.cos(angle) * len;
+          ty = current.snappedLine.startY + Math.sin(angle) * len;
+        }
+        const straight = interpolateStraightPoints(
+          current.snappedLine.startX,
+          current.snappedLine.startY,
+          tx,
+          ty,
+        );
+        setDraft({
+          ...current,
+          element: {
+            ...current.element,
+            points: straight,
+          },
+        });
+        return;
+      }
       const pressure =
         evt.pointerType === "pen" && evt.pressure > 0 ? evt.pressure : 0.5;
       const lastHold = lastHoldPosRef.current;
@@ -1039,6 +1418,35 @@ export const WhiteboardCanvas = forwardRef<
     clearHoldTimer();
     lastHoldPosRef.current = null;
 
+    if (lassoPointsRef.current) {
+      const pts = lassoPointsRef.current;
+      lassoPointsRef.current = null;
+      setLassoPoints(null);
+
+      const stage = stageRef.current;
+      if (!stage || pts.length < 3) {
+        onSelectIds([]);
+        return;
+      }
+
+      const elementById = new Map<string, CanvasElement>();
+      for (const page of pagesRef.current) {
+        for (const el of page.elements) {
+          elementById.set(el.id, el);
+        }
+      }
+
+      const matched: string[] = [];
+      for (const [id, node] of shapeRefs.current.entries()) {
+        const el = elementById.get(id);
+        if (el && elementIntersectsLasso(el, node, stage, pts)) {
+          matched.push(id);
+        }
+      }
+      onSelectIds(matched);
+      return;
+    }
+
     if (selectionBoxRef.current) {
       const { x1, y1, x2, y2 } = selectionBoxRef.current;
       selectionBoxRef.current = null;
@@ -1057,10 +1465,17 @@ export const WhiteboardCanvas = forwardRef<
         return;
       }
 
+      const elementById = new Map<string, CanvasElement>();
+      for (const page of pagesRef.current) {
+        for (const el of page.elements) {
+          elementById.set(el.id, el);
+        }
+      }
+
       const matched: string[] = [];
       for (const [id, node] of shapeRefs.current.entries()) {
-        const box = node.getClientRect({ relativeTo: stage });
-        if (Konva.Util.haveIntersection(rect, box)) {
+        const el = elementById.get(id);
+        if (el && elementIntersectsRect(el, node, stage, rect)) {
           matched.push(id);
         }
       }
@@ -1156,83 +1571,152 @@ export const WhiteboardCanvas = forwardRef<
       if (nodes.length === 0) {
         return;
       }
-      const elementById = new Map<string, CanvasElement>();
-      for (const page of pagesRef.current) {
+      const elementById = new Map<
+        string,
+        { pageIndex: number; element: CanvasElement }
+      >();
+      pagesRef.current.forEach((page, pageIndex) => {
         for (const el of page.elements) {
-          elementById.set(el.id, el);
+          elementById.set(el.id, { pageIndex, element: el });
         }
-      }
+      });
 
-      const patches = new Map<string, Partial<CanvasElement>>();
+      const stage = stageRef.current;
+      const updates = new Map<
+        string,
+        {
+          sourcePageIndex: number;
+          targetPageIndex: number;
+          element: CanvasElement;
+        }
+      >();
+      let anyPageChanged = false;
+
       for (const node of nodes) {
         const id = node.id();
-        const el = elementById.get(id);
-        if (!el) {
+        const entry = elementById.get(id);
+        if (!entry) {
           continue;
         }
+        const { pageIndex: sourcePageIndex, element: el } = entry;
         const scaleX = node.scaleX();
         const scaleY = node.scaleY();
+
+        let nextEl: CanvasElement;
 
         if (el.type === "ellipse") {
           node.scaleX(1);
           node.scaleY(1);
           const w = Math.max(8, el.width * scaleX);
           const h = Math.max(8, el.height * scaleY);
-          patches.set(id, {
+          nextEl = {
+            ...el,
             x: node.x() - w / 2,
             y: node.y() - h / 2,
             width: w,
             height: h,
             rotation: node.rotation(),
-          });
-          continue;
-        }
-
-        if (el.type === "rect" || el.type === "triangle") {
+          };
+        } else if (
+          el.type === "rect" ||
+          el.type === "triangle" ||
+          el.type === "diamond" ||
+          el.type === "pentagon" ||
+          el.type === "hexagon" ||
+          el.type === "star"
+        ) {
           node.scaleX(1);
           node.scaleY(1);
-          patches.set(id, {
+          nextEl = {
+            ...el,
             x: node.x(),
             y: node.y(),
             rotation: node.rotation(),
             width: Math.max(8, el.width * scaleX),
             height: Math.max(8, el.height * scaleY),
-          });
-          continue;
-        }
-
-        if (el.type === "text") {
+          };
+        } else if (el.type === "text") {
           node.scaleX(1);
           node.scaleY(1);
-          patches.set(id, {
+          nextEl = {
+            ...el,
             x: node.x(),
             y: node.y(),
             rotation: node.rotation(),
             width: Math.max(40, el.width * scaleX),
-          });
-          continue;
+          };
+        } else {
+          nextEl = {
+            ...el,
+            x: node.x(),
+            y: node.y(),
+            rotation: node.rotation(),
+            scaleX,
+            scaleY,
+          };
         }
 
-        patches.set(id, {
-          x: node.x(),
-          y: node.y(),
-          rotation: node.rotation(),
-          scaleX,
-          scaleY,
+        let worldCenterY = getPageTop(sourcePageIndex) + nextEl.y;
+        if (stage) {
+          const box = node.getClientRect({ relativeTo: stage });
+          worldCenterY = box.y + box.height / 2;
+        }
+        const targetPageIndex = Math.min(
+          pagesRef.current.length - 1,
+          Math.max(0, Math.floor(worldCenterY / (PAGE_HEIGHT + PAGE_GAP))),
+        );
+
+        if (targetPageIndex !== sourcePageIndex) {
+          anyPageChanged = true;
+          nextEl = {
+            ...nextEl,
+            y:
+              nextEl.y +
+              (getPageTop(sourcePageIndex) - getPageTop(targetPageIndex)),
+          };
+        }
+
+        updates.set(id, {
+          sourcePageIndex,
+          targetPageIndex,
+          element: nextEl,
         });
       }
 
-      if (patches.size === 0) {
+      if (updates.size === 0) {
         return;
       }
 
-      const next = pagesRef.current.map((page) => ({
-        ...page,
-        elements: page.elements.map((el) => {
-          const patch = patches.get(el.id);
-          return patch ? ({ ...el, ...patch } as CanvasElement) : el;
-        }),
-      }));
+      if (anyPageChanged) {
+        transformerRef.current?.nodes([]);
+      }
+
+      const incomingByPage = new Map<number, CanvasElement[]>();
+      for (const update of updates.values()) {
+        if (update.targetPageIndex !== update.sourcePageIndex) {
+          const list = incomingByPage.get(update.targetPageIndex) ?? [];
+          list.push(update.element);
+          incomingByPage.set(update.targetPageIndex, list);
+        }
+      }
+
+      const next = pagesRef.current.map((page, pageIndex) => {
+        const filtered = page.elements.flatMap((el) => {
+          const update = updates.get(el.id);
+          if (!update) {
+            return [el];
+          }
+          if (update.targetPageIndex !== update.sourcePageIndex) {
+            return [];
+          }
+          return [update.element];
+        });
+        const incoming = incomingByPage.get(pageIndex) ?? [];
+        return {
+          ...page,
+          elements: incoming.length > 0 ? [...filtered, ...incoming] : filtered,
+        };
+      });
       onCommitPages(next);
     },
     [onCommitPages],
@@ -1319,8 +1803,7 @@ export const WhiteboardCanvas = forwardRef<
 
     const draggable =
       tool === "select" && !isDraft && editingText?.id !== el.id;
-    const isMultiSelected =
-      selectedIds.length > 1 && selectedIds.includes(el.id);
+    const isSelected = selectedIds.includes(el.id);
     const commonProps = {
       id: el.id,
       x: el.x,
@@ -1338,11 +1821,11 @@ export const WhiteboardCanvas = forwardRef<
       },
       onDragEnd: isDraft
         ? undefined
-        : isMultiSelected
+        : isSelected
           ? () => {}
           : (e: KonvaEventObject<DragEvent>) => syncNodesToPages([e.target]),
       onTransformEnd:
-        isDraft || isMultiSelected
+        isDraft || isSelected
           ? undefined
           : (e: KonvaEventObject<Event>) => syncNodesToPages([e.target]),
     };
@@ -1359,7 +1842,7 @@ export const WhiteboardCanvas = forwardRef<
           data={pathData}
           fill={el.color}
           opacity={el.opacity}
-          hitStrokeWidth={12}
+          hitStrokeWidth={4}
         />
       );
     }
@@ -1379,13 +1862,19 @@ export const WhiteboardCanvas = forwardRef<
       );
     }
 
-    if (el.type === "triangle") {
+    if (
+      el.type === "triangle" ||
+      el.type === "diamond" ||
+      el.type === "pentagon" ||
+      el.type === "hexagon" ||
+      el.type === "star"
+    ) {
       return (
         <Line
           key={el.id}
           {...commonProps}
           closed
-          points={[el.width / 2, 0, el.width, el.height, 0, el.height]}
+          points={getPolygonShapePoints(el.type, el.width, el.height)}
           stroke={el.stroke}
           strokeWidth={el.strokeWidth}
           lineJoin="round"
@@ -1409,13 +1898,13 @@ export const WhiteboardCanvas = forwardRef<
           onDragEnd={
             isDraft
               ? undefined
-              : isMultiSelected
+              : isSelected
                 ? () => {}
                 : (e: KonvaEventObject<DragEvent>) =>
                     syncNodesToPages([e.target])
           }
           onTransformEnd={
-            isDraft || isMultiSelected
+            isDraft || isSelected
               ? undefined
               : (e: KonvaEventObject<Event>) => syncNodesToPages([e.target])
           }
@@ -1463,6 +1952,61 @@ export const WhiteboardCanvas = forwardRef<
     const fontStyle = [el.italic ? "italic" : "", el.bold ? "bold" : ""]
       .filter(Boolean)
       .join(" ");
+
+    const hasHighlight =
+      Boolean(el.backgroundColor) && el.backgroundColor !== "transparent";
+
+    if (hasHighlight) {
+      const avgCharWidth = Math.max(6, el.fontSize * 0.56);
+      const charsPerLine = Math.max(
+        10,
+        Math.floor((el.width - 12) / avgCharWidth),
+      );
+      const totalLines = el.text
+        .split("\n")
+        .reduce(
+          (sum, line) =>
+            sum + Math.max(1, Math.ceil(line.length / charsPerLine)),
+          0,
+        );
+      const estimatedHeight = Math.max(
+        el.fontSize * 1.7,
+        totalLines * el.fontSize * 1.35 + 12,
+      );
+
+      return (
+        <Group
+          key={el.id}
+          {...commonProps}
+          visible={editingText?.id !== el.id}
+          onDblClick={() => openTextEditor(pageIndex, el)}
+          onDblTap={() => openTextEditor(pageIndex, el)}
+        >
+          <Rect
+            x={0}
+            y={0}
+            width={el.width}
+            height={estimatedHeight}
+            fill={el.backgroundColor}
+            cornerRadius={6}
+          />
+          <Text
+            x={0}
+            y={0}
+            text={el.text}
+            width={el.width}
+            fontSize={el.fontSize}
+            fontFamily={el.fontFamily}
+            fontStyle={fontStyle || "normal"}
+            textDecoration={el.underline ? "underline" : ""}
+            align={el.align}
+            fill={el.fill}
+            padding={6}
+            lineHeight={1.35}
+          />
+        </Group>
+      );
+    }
 
     return (
       <Text
@@ -1579,10 +2123,10 @@ export const WhiteboardCanvas = forwardRef<
             <Group
               key={`hl-${page.id}`}
               y={getPageTop(pageIndex)}
-              clipX={0}
-              clipY={0}
-              clipWidth={PAGE_WIDTH}
-              clipHeight={PAGE_HEIGHT}
+              clipX={tool === "select" ? undefined : 0}
+              clipY={tool === "select" ? undefined : 0}
+              clipWidth={tool === "select" ? undefined : PAGE_WIDTH}
+              clipHeight={tool === "select" ? undefined : PAGE_HEIGHT}
             >
               {page.elements
                 .filter(
@@ -1608,10 +2152,10 @@ export const WhiteboardCanvas = forwardRef<
             <Group
               key={`ink-${page.id}`}
               y={getPageTop(pageIndex)}
-              clipX={0}
-              clipY={0}
-              clipWidth={PAGE_WIDTH}
-              clipHeight={PAGE_HEIGHT}
+              clipX={tool === "select" ? undefined : 0}
+              clipY={tool === "select" ? undefined : 0}
+              clipWidth={tool === "select" ? undefined : PAGE_WIDTH}
+              clipHeight={tool === "select" ? undefined : PAGE_HEIGHT}
             >
               {page.elements
                 .filter(
@@ -1620,6 +2164,10 @@ export const WhiteboardCanvas = forwardRef<
                     el.type === "rect" ||
                     el.type === "ellipse" ||
                     el.type === "triangle" ||
+                    el.type === "diamond" ||
+                    el.type === "pentagon" ||
+                    el.type === "hexagon" ||
+                    el.type === "star" ||
                     el.type === "line" ||
                     el.type === "arrow" ||
                     (el.type === "eraser_area" && el.target !== "highlighter"),
@@ -1645,10 +2193,10 @@ export const WhiteboardCanvas = forwardRef<
             <Group
               key={`txt-${page.id}`}
               y={getPageTop(pageIndex)}
-              clipX={0}
-              clipY={0}
-              clipWidth={PAGE_WIDTH}
-              clipHeight={PAGE_HEIGHT}
+              clipX={tool === "select" ? undefined : 0}
+              clipY={tool === "select" ? undefined : 0}
+              clipWidth={tool === "select" ? undefined : PAGE_WIDTH}
+              clipHeight={tool === "select" ? undefined : PAGE_HEIGHT}
             >
               {page.elements
                 .filter((el) => el.type === "text")
@@ -1659,6 +2207,15 @@ export const WhiteboardCanvas = forwardRef<
 
         {/* Selection transformer layer */}
         <Layer>
+          {lassoPoints && lassoPoints.length >= 2 ? (
+            <Line
+              points={lassoPoints.flat()}
+              stroke="#31563c"
+              strokeWidth={1.25 / effectiveScale}
+              dash={[6 / effectiveScale, 4 / effectiveScale]}
+              listening={false}
+            />
+          ) : null}
           {selectionBox ? (
             <Rect
               x={Math.min(selectionBox.x1, selectionBox.x2)}
@@ -1676,20 +2233,55 @@ export const WhiteboardCanvas = forwardRef<
             ref={transformerRef}
             rotateEnabled
             keepRatio={false}
+            padding={0}
+            ignoreStroke
+            shouldOverdrawWholeArea
             borderStroke="#31563c"
             anchorStroke="#31563c"
             anchorFill="#ffffff"
             anchorSize={10}
             anchorCornerRadius={2}
             onDragEnd={() => {
-              if (selectedIds.length > 1) {
-                syncNodesToPages(transformerRef.current?.nodes() ?? []);
+              const nodes = transformerRef.current?.nodes() ?? [];
+              if (nodes.length > 0) {
+                syncNodesToPages(nodes);
               }
             }}
             onTransformEnd={() => {
-              if (selectedIds.length > 1) {
-                syncNodesToPages(transformerRef.current?.nodes() ?? []);
+              const nodes = transformerRef.current?.nodes() ?? [];
+              if (nodes.length > 0) {
+                syncNodesToPages(nodes);
               }
+            }}
+            onDblClick={() => {
+              if (selectedIds.length !== 1) {
+                return;
+              }
+              const targetId = selectedIds[0];
+              pagesRef.current.forEach((page, pageIndex) => {
+                const found = page.elements.find(
+                  (el): el is TextElement =>
+                    el.id === targetId && el.type === "text",
+                );
+                if (found) {
+                  openTextEditor(pageIndex, found);
+                }
+              });
+            }}
+            onDblTap={() => {
+              if (selectedIds.length !== 1) {
+                return;
+              }
+              const targetId = selectedIds[0];
+              pagesRef.current.forEach((page, pageIndex) => {
+                const found = page.elements.find(
+                  (el): el is TextElement =>
+                    el.id === targetId && el.type === "text",
+                );
+                if (found) {
+                  openTextEditor(pageIndex, found);
+                }
+              });
             }}
             boundBoxFunc={(oldBox, newBox) => {
               if (newBox.width < 12 || newBox.height < 12) {
@@ -1704,34 +2296,156 @@ export const WhiteboardCanvas = forwardRef<
       {/* Multi-selection action bar (mobile & desktop) */}
       {tool === "select" && selectedIds.length > 0 && !editingText ? (
         <div
-          className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-background/95 px-3 py-1.5 shadow-lg backdrop-blur"
+          className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border bg-background/95 px-2.5 py-1.5 shadow-lg backdrop-blur"
           onPointerDown={(e) => e.stopPropagation()}
         >
-          <span className="text-xs font-medium text-foreground">
-            {selectedIds.length} selecionado
-            {selectedIds.length > 1 ? "s" : ""}
+          <span className="px-1 text-xs font-semibold text-foreground">
+            {selectedIds.length}
           </span>
           <span className="h-4 w-px bg-border" />
+
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowStylePopover((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium hover:bg-muted ${
+                showStylePopover ? "bg-accent text-accent-foreground" : ""
+              }`}
+              title="Alterar cor e espessura"
+            >
+              <Palette className="size-3.5" />
+            </button>
+
+            {showStylePopover ? (
+              <div className="absolute bottom-full left-1/2 z-30 mb-2 w-52 -translate-x-1/2 rounded-xl border border-border bg-popover p-2.5 shadow-xl">
+                <p className="mb-1.5 text-[11px] font-semibold text-foreground">
+                  Recolorir seleção
+                </p>
+                <div className="grid grid-cols-4 gap-2">
+                  {[
+                    "#1e293b",
+                    "#31563c",
+                    "#2563eb",
+                    "#dc2626",
+                    "#d97706",
+                    "#7c3aed",
+                    "#facc15",
+                    "#0d9488",
+                  ].map((sw) => (
+                    <button
+                      key={sw}
+                      type="button"
+                      aria-label={`Cor ${sw}`}
+                      onClick={() => recolorSelected(sw)}
+                      className="size-6 rounded-full border border-border transition-transform hover:scale-110"
+                      style={{ backgroundColor: sw }}
+                    />
+                  ))}
+                </div>
+                <div className="mt-2.5 flex items-center justify-between border-t border-border pt-2">
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    Espessura
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => resizeStrokeSelected(-1)}
+                      className="flex size-6 items-center justify-center rounded border border-border text-xs font-semibold hover:bg-muted"
+                      title="Diminuir espessura"
+                    >
+                      −
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => resizeStrokeSelected(1)}
+                      className="flex size-6 items-center justify-center rounded border border-border text-xs font-semibold hover:bg-muted"
+                      title="Aumentar espessura"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          <button
+            type="button"
+            onClick={copySelected}
+            className="rounded-full p-1.5 text-foreground hover:bg-muted"
+            title="Copiar (Ctrl+C)"
+            aria-label="Copiar"
+          >
+            <Copy className="size-3.5" />
+          </button>
+
+          {clipboard.length > 0 ? (
+            <button
+              type="button"
+              onClick={pasteClipboard}
+              className="rounded-full p-1.5 text-foreground hover:bg-muted"
+              title="Colar (Ctrl+V)"
+              aria-label="Colar"
+            >
+              <ClipboardPaste className="size-3.5" />
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={duplicateSelected}
+            className="rounded-full p-1.5 text-foreground hover:bg-muted"
+            title="Duplicar (Ctrl+D)"
+            aria-label="Duplicar"
+          >
+            <CopyPlus className="size-3.5" />
+          </button>
+
           <button
             type="button"
             onClick={() => {
               deleteElementsByIds(selectedIds);
+              setShowStylePopover(false);
               onSelectIds([]);
             }}
-            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-destructive hover:bg-destructive/10"
+            className="rounded-full p-1.5 text-destructive hover:bg-destructive/10"
             title="Excluir selecionados"
+            aria-label="Excluir selecionados"
           >
             <Trash2 className="size-3.5" />
-            Excluir
           </button>
           <button
             type="button"
-            onClick={() => onSelectIds([])}
-            className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            onClick={() => {
+              setShowStylePopover(false);
+              onSelectIds([]);
+            }}
+            className="rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
             aria-label="Limpar seleção"
             title="Limpar seleção"
           >
             <X className="size-3.5" />
+          </button>
+        </div>
+      ) : null}
+
+      {/* Paste pill when clipboard has items and nothing is selected */}
+      {tool === "select" &&
+      selectedIds.length === 0 &&
+      clipboard.length > 0 &&
+      !editingText ? (
+        <div
+          className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-background/95 px-3 py-1.5 shadow-lg backdrop-blur"
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={pasteClipboard}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground hover:text-primary"
+            title="Colar itens copiados (Ctrl+V)"
+          >
+            <ClipboardPaste className="size-3.5" />
+            Colar ({clipboard.length})
           </button>
         </div>
       ) : null}
@@ -1770,7 +2484,63 @@ export const WhiteboardCanvas = forwardRef<
           }}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          <div className="flex w-fit flex-wrap items-center gap-0.5 rounded-lg border border-border bg-background/95 p-1 shadow-lg backdrop-blur">
+          <div className="flex w-fit max-w-[calc(100vw-24px)] flex-wrap items-center gap-0.5 rounded-lg border border-border bg-background/95 p-1 shadow-lg backdrop-blur">
+            {/* Block presets */}
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() =>
+                updateElement(editingText.pageIndex, activeTextEl.id, {
+                  fontSize: 30,
+                  bold: true,
+                })
+              }
+              className={`rounded px-1.5 py-1 text-[11px] font-bold hover:bg-muted ${
+                activeTextEl.fontSize >= 28
+                  ? "bg-accent text-accent-foreground"
+                  : ""
+              }`}
+              title="Título H1"
+            >
+              H1
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() =>
+                updateElement(editingText.pageIndex, activeTextEl.id, {
+                  fontSize: 24,
+                  bold: true,
+                })
+              }
+              className={`rounded px-1.5 py-1 text-[11px] font-semibold hover:bg-muted ${
+                activeTextEl.fontSize >= 22 && activeTextEl.fontSize < 28
+                  ? "bg-accent text-accent-foreground"
+                  : ""
+              }`}
+              title="Subtítulo H2"
+            >
+              H2
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() =>
+                updateElement(editingText.pageIndex, activeTextEl.id, {
+                  fontSize: 18,
+                  bold: false,
+                })
+              }
+              className={`rounded px-1.5 py-1 text-[11px] hover:bg-muted ${
+                activeTextEl.fontSize < 22
+                  ? "bg-accent text-accent-foreground"
+                  : ""
+              }`}
+              title="Corpo"
+            >
+              P
+            </button>
+            <span className="mx-0.5 h-4 w-px bg-border" />
             <button
               type="button"
               onMouseDown={(e) => e.preventDefault()}
@@ -1814,6 +2584,58 @@ export const WhiteboardCanvas = forwardRef<
             <button
               type="button"
               onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                const ta = textareaRef.current;
+                const start = ta?.selectionStart ?? editingValue.length;
+                const lineStart = editingValue.lastIndexOf("\n", start - 1) + 1;
+                const nextLineEnd = editingValue.indexOf("\n", start);
+                const end =
+                  nextLineEnd === -1 ? editingValue.length : nextLineEnd;
+                const line = editingValue.slice(lineStart, end);
+                const nextLine = line.startsWith("• ")
+                  ? line.slice(2)
+                  : `• ${line.replace(/^(☐|☑)\s/, "")}`;
+                setEditingValue(
+                  `${editingValue.slice(0, lineStart)}${nextLine}${editingValue.slice(end)}`,
+                );
+              }}
+              className="rounded p-1.5 hover:bg-muted"
+              title="Lista com marcadores"
+            >
+              <List className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                const ta = textareaRef.current;
+                const start = ta?.selectionStart ?? editingValue.length;
+                const lineStart = editingValue.lastIndexOf("\n", start - 1) + 1;
+                const nextLineEnd = editingValue.indexOf("\n", start);
+                const end =
+                  nextLineEnd === -1 ? editingValue.length : nextLineEnd;
+                const line = editingValue.slice(lineStart, end);
+                let nextLine: string;
+                if (line.startsWith("☐ ")) {
+                  nextLine = `☑ ${line.slice(2)}`;
+                } else if (line.startsWith("☑ ")) {
+                  nextLine = line.slice(2);
+                } else {
+                  nextLine = `☐ ${line.replace(/^•\s/, "")}`;
+                }
+                setEditingValue(
+                  `${editingValue.slice(0, lineStart)}${nextLine}${editingValue.slice(end)}`,
+                );
+              }}
+              className="rounded p-1.5 hover:bg-muted"
+              title="Checklist (clique para alternar ☐ / ☑)"
+            >
+              <ListChecks className="size-3.5" />
+            </button>
+            <span className="mx-0.5 h-4 w-px bg-border" />
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() =>
                 updateElement(editingText.pageIndex, activeTextEl.id, {
                   align: "left",
@@ -1851,6 +2673,67 @@ export const WhiteboardCanvas = forwardRef<
               <AlignRight className="size-3.5" />
             </button>
             <span className="mx-0.5 h-4 w-px bg-border" />
+            <div className="flex items-center gap-1 px-0.5">
+              {[
+                "#1e293b",
+                "#31563c",
+                "#2563eb",
+                "#dc2626",
+                "#d97706",
+                "#7c3aed",
+              ].map((sw) => (
+                <button
+                  key={sw}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() =>
+                    updateElement(editingText.pageIndex, activeTextEl.id, {
+                      fill: sw,
+                    })
+                  }
+                  aria-label={`Cor do texto ${sw}`}
+                  className={`size-4 rounded-full border ${
+                    activeTextEl.fill.toLowerCase() === sw
+                      ? "scale-110 border-foreground ring-1 ring-ring"
+                      : "border-border"
+                  }`}
+                  style={{ backgroundColor: sw }}
+                />
+              ))}
+            </div>
+            <span className="mx-0.5 h-4 w-px bg-border" />
+            <div className="flex items-center gap-1 px-0.5">
+              {[
+                { val: "transparent", label: "Sem fundo" },
+                { val: "#fef08a", label: "Fundo amarelo" },
+                { val: "#dcfce7", label: "Fundo verde" },
+                { val: "#dbeafe", label: "Fundo azul" },
+                { val: "#fce7f3", label: "Fundo rosa" },
+              ].map((bg) => (
+                <button
+                  key={bg.val}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() =>
+                    updateElement(editingText.pageIndex, activeTextEl.id, {
+                      backgroundColor: bg.val,
+                    })
+                  }
+                  title={bg.label}
+                  aria-label={bg.label}
+                  className={`size-4 rounded border ${
+                    (activeTextEl.backgroundColor ?? "transparent") === bg.val
+                      ? "scale-110 border-foreground ring-1 ring-ring"
+                      : "border-border"
+                  }`}
+                  style={{
+                    backgroundColor:
+                      bg.val === "transparent" ? "#ffffff" : bg.val,
+                  }}
+                />
+              ))}
+            </div>
+            <span className="mx-0.5 h-4 w-px bg-border" />
             <select
               aria-label="Tamanho da fonte"
               value={activeTextEl.fontSize}
@@ -1861,7 +2744,7 @@ export const WhiteboardCanvas = forwardRef<
               }
               className="h-7 rounded border border-border bg-background px-1 text-xs"
             >
-              {[14, 16, 18, 20, 24, 28, 36, 48].map((sz) => (
+              {[14, 16, 18, 20, 24, 28, 30, 36, 48].map((sz) => (
                 <option key={sz} value={sz}>
                   {sz}
                 </option>
@@ -1880,13 +2763,42 @@ export const WhiteboardCanvas = forwardRef<
           </div>
           <textarea
             ref={textareaRef}
+            rows={Math.max(3, editingValue.split("\n").length + 1)}
             value={editingValue}
             onChange={(e) => setEditingValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                const ta = e.currentTarget;
+                const pos = ta.selectionStart;
+                const lineStart = editingValue.lastIndexOf("\n", pos - 1) + 1;
+                const line = editingValue.slice(lineStart, pos);
+                const match = /^(• |☐ |☑ )/.exec(line);
+                if (match?.[1]) {
+                  e.preventDefault();
+                  const prefix = match[1];
+                  if (line === prefix) {
+                    const next = `${editingValue.slice(0, lineStart)}${editingValue.slice(pos)}`;
+                    setEditingValue(next);
+                  } else {
+                    const cont = prefix === "☑ " ? "☐ " : prefix;
+                    const next = `${editingValue.slice(0, pos)}\n${cont}${editingValue.slice(pos)}`;
+                    setEditingValue(next);
+                    window.requestAnimationFrame(() => {
+                      if (textareaRef.current) {
+                        const nextPos = pos + 1 + cont.length;
+                        textareaRef.current.selectionStart = nextPos;
+                        textareaRef.current.selectionEnd = nextPos;
+                      }
+                    });
+                  }
+                }
+              }
+            }}
             onBlur={() => commitTextEdit(false)}
             placeholder="Digite seu texto..."
             style={{
-              width: Math.max(200, activeTextEl.width * effectiveScale),
-              minHeight: Math.max(72, 72 * effectiveScale),
+              width: Math.max(220, activeTextEl.width * effectiveScale),
+              minHeight: Math.max(76, 76 * effectiveScale),
               fontSize: Math.max(14, activeTextEl.fontSize * effectiveScale),
               fontFamily: activeTextEl.fontFamily,
               fontWeight: activeTextEl.bold ? 700 : 400,
@@ -1894,6 +2806,11 @@ export const WhiteboardCanvas = forwardRef<
               textDecoration: activeTextEl.underline ? "underline" : "none",
               textAlign: activeTextEl.align,
               color: activeTextEl.fill,
+              backgroundColor:
+                activeTextEl.backgroundColor &&
+                activeTextEl.backgroundColor !== "transparent"
+                  ? activeTextEl.backgroundColor
+                  : undefined,
               lineHeight: 1.35,
             }}
             className="resize rounded-md border-2 border-primary bg-background/95 p-2 shadow-md outline-none"

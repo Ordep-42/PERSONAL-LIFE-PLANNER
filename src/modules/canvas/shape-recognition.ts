@@ -124,7 +124,72 @@ export function recognizeHeldShape(
 
   const startEndDist = dist(first[0], first[1], last[0], last[1]);
 
-  // 1) Straight line check
+  // 1) Arrow check (open stroke with straight shaft + hooked reversal at tip)
+  if (points.length >= 10) {
+    let tipIdx = 0;
+    let maxDistFromStart = 0;
+    for (let i = 1; i < points.length; i++) {
+      const p = points[i];
+      if (!p) {
+        continue;
+      }
+      const d = dist(first[0], first[1], p[0], p[1]);
+      if (d > maxDistFromStart) {
+        maxDistFromStart = d;
+        tipIdx = i;
+      }
+    }
+    const tip = points[tipIdx];
+    const progress = tipIdx / Math.max(1, points.length - 1);
+    if (tip && maxDistFromStart > 36 && progress >= 0.5 && progress <= 0.92) {
+      let shaftMaxPerp = 0;
+      for (let i = 1; i < tipIdx; i++) {
+        const p = points[i];
+        if (!p) {
+          continue;
+        }
+        const d = pointToSegmentDist(
+          p[0],
+          p[1],
+          first[0],
+          first[1],
+          tip[0],
+          tip[1],
+        );
+        if (d > shaftMaxPerp) {
+          shaftMaxPerp = d;
+        }
+      }
+      const tailLen = dist(tip[0], tip[1], last[0], last[1]);
+      const tailRatio = tailLen / maxDistFromStart;
+      if (
+        shaftMaxPerp / maxDistFromStart < 0.12 &&
+        tailRatio >= 0.1 &&
+        tailRatio <= 0.45
+      ) {
+        const vx1 = tip[0] - first[0];
+        const vy1 = tip[1] - first[1];
+        const vx2 = last[0] - tip[0];
+        const vy2 = last[1] - tip[1];
+        const dot = vx1 * vx2 + vy1 * vy2;
+        const cosAngle = dot / Math.max(1e-6, maxDistFromStart * tailLen);
+        // Reversal angle > 95 deg -> cos(95°) ≈ -0.087
+        if (cosAngle < -0.087) {
+          return {
+            id: createElementId("arrow"),
+            type: "arrow",
+            x: 0,
+            y: 0,
+            points: [first[0], first[1], tip[0], tip[1]],
+            stroke,
+            strokeWidth,
+          };
+        }
+      }
+    }
+  }
+
+  // 2) Straight line check
   if (startEndDist > diag * 0.55) {
     let maxPerp = 0;
     let totalLen = 0;
@@ -162,7 +227,7 @@ export function recognizeHeldShape(
     }
   }
 
-  // 2) Closed shape check
+  // 3) Closed shape check
   const isClosed = startEndDist < diag * 0.35;
   if (!isClosed) {
     return null;
@@ -185,7 +250,7 @@ export function recognizeHeldShape(
 
   // Simplify polyline for corner counting
   const pts2d: Array<[number, number]> = points.map(([x, y]) => [x, y]);
-  const simplified = simplifyRDP(pts2d, diag * 0.075);
+  const simplified = simplifyRDP(pts2d, diag * 0.065);
   // Drop closing duplicate vertex if close to first
   const vertices =
     simplified.length > 2 &&
@@ -212,7 +277,32 @@ export function recognizeHeldShape(
   }
   const avgEdgeError = edgeErrorSum / points.length;
 
-  // 2a) Triangle (~3 corners)
+  // 3a) Star (8..13 alternating peaks/valleys around center)
+  if (vertices.length >= 8 && vertices.length <= 13) {
+    const normRadii = vertices.map(([vx, vy]) =>
+      Math.hypot((vx - cx) / rx, (vy - cy) / ry),
+    );
+    const meanR =
+      normRadii.reduce((acc, val) => acc + val, 0) / normRadii.length;
+    const variance =
+      normRadii.reduce((acc, val) => acc + (val - meanR) ** 2, 0) /
+      normRadii.length;
+    if (Math.sqrt(variance) > 0.22) {
+      return {
+        id: createElementId("star"),
+        type: "star",
+        x: bbox.minX,
+        y: bbox.minY,
+        width: bbox.width,
+        height: bbox.height,
+        stroke,
+        fill: "transparent",
+        strokeWidth,
+      };
+    }
+  }
+
+  // 3b) Triangle (~3 corners)
   if (vertices.length === 3 && avgEdgeError > 0.08) {
     return {
       id: createElementId("tri"),
@@ -227,7 +317,77 @@ export function recognizeHeldShape(
     };
   }
 
-  // 2b) Ellipse / Circle
+  // 3c) Diamond (4 vertices closer to bbox edge midpoints than corners)
+  if (vertices.length === 4) {
+    const midpoints: Array<[number, number]> = [
+      [cx, bbox.minY],
+      [bbox.maxX, cy],
+      [cx, bbox.maxY],
+      [bbox.minX, cy],
+    ];
+    const corners: Array<[number, number]> = [
+      [bbox.minX, bbox.minY],
+      [bbox.maxX, bbox.minY],
+      [bbox.maxX, bbox.maxY],
+      [bbox.minX, bbox.maxY],
+    ];
+    const nearestSum = (targets: Array<[number, number]>) =>
+      vertices.reduce((sum, [vx, vy]) => {
+        let best = Infinity;
+        for (const [tx, ty] of targets) {
+          const d = dist(vx, vy, tx, ty);
+          if (d < best) {
+            best = d;
+          }
+        }
+        return sum + best;
+      }, 0);
+    if (nearestSum(midpoints) < nearestSum(corners) * 0.72) {
+      return {
+        id: createElementId("diamond"),
+        type: "diamond",
+        x: bbox.minX,
+        y: bbox.minY,
+        width: bbox.width,
+        height: bbox.height,
+        stroke,
+        fill: "transparent",
+        strokeWidth,
+      };
+    }
+  }
+
+  // 3d) Pentagon (5 corners, non-circular)
+  if (vertices.length === 5 && avgRadialError >= 0.08) {
+    return {
+      id: createElementId("pentagon"),
+      type: "pentagon",
+      x: bbox.minX,
+      y: bbox.minY,
+      width: bbox.width,
+      height: bbox.height,
+      stroke,
+      fill: "transparent",
+      strokeWidth,
+    };
+  }
+
+  // 3e) Hexagon (6 corners, non-circular)
+  if (vertices.length === 6 && avgRadialError >= 0.07) {
+    return {
+      id: createElementId("hexagon"),
+      type: "hexagon",
+      x: bbox.minX,
+      y: bbox.minY,
+      width: bbox.width,
+      height: bbox.height,
+      stroke,
+      fill: "transparent",
+      strokeWidth,
+    };
+  }
+
+  // 3f) Ellipse / Circle
   if (avgRadialError < 0.145 && avgEdgeError > 0.07) {
     // Snap near-circular ellipses to perfect circle
     const ratio = bbox.width / bbox.height;
@@ -381,4 +541,94 @@ export function recognizeStraightLinePoints(
     ]);
   }
   return straightPoints;
+}
+
+export function interpolateStraightPoints(
+  startX: number,
+  startY: number,
+  endX: number,
+  endY: number,
+): StrokePoint[] {
+  const totalDist = dist(startX, startY, endX, endY);
+  const steps = Math.max(8, Math.min(40, Math.round(totalDist / 16)));
+  const out: StrokePoint[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    out.push([
+      startX + (endX - startX) * t,
+      startY + (endY - startY) * t,
+      0.5,
+    ]);
+  }
+  return out;
+}
+
+export function getPolygonShapePoints(
+  type: "triangle" | "diamond" | "pentagon" | "hexagon" | "star",
+  width: number,
+  height: number,
+): number[] {
+  const cx = width / 2;
+  const cy = height / 2;
+  const rx = width / 2;
+  const ry = height / 2;
+
+  switch (type) {
+    case "triangle":
+      return [cx, 0, width, height, 0, height];
+    case "diamond":
+      return [cx, 0, width, cy, cx, height, 0, cy];
+    case "pentagon": {
+      const pts: number[] = [];
+      for (let i = 0; i < 5; i++) {
+        const angle = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+        pts.push(cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry);
+      }
+      return pts;
+    }
+    case "hexagon": {
+      const pts: number[] = [];
+      for (let i = 0; i < 6; i++) {
+        const angle = -Math.PI / 2 + (i * 2 * Math.PI) / 6;
+        pts.push(cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry);
+      }
+      return pts;
+    }
+    case "star": {
+      const pts: number[] = [];
+      for (let i = 0; i < 10; i++) {
+        const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+        const scale = i % 2 === 0 ? 1 : 0.42;
+        pts.push(
+          cx + Math.cos(angle) * rx * scale,
+          cy + Math.sin(angle) * ry * scale,
+        );
+      }
+      return pts;
+    }
+  }
+}
+
+export function pointInPolygon(
+  px: number,
+  py: number,
+  polygon: Array<[number, number]>,
+): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const pi = polygon[i];
+    const pj = polygon[j];
+    if (!pi || !pj) {
+      continue;
+    }
+    const [xi, yi] = pi;
+    const [xj, yj] = pj;
+    const intersect =
+      yi > py !== yj > py &&
+      px < ((xj - xi) * (py - yi)) / (yj - yi || 1e-9) + xi;
+    if (intersect) {
+      inside = !inside;
+    }
+  }
+  return inside;
 }

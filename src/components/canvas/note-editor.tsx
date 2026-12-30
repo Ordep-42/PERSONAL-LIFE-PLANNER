@@ -13,16 +13,20 @@ import {
   FilePlus2,
   Hand,
   Highlighter,
+  Lasso,
   Loader2,
   Palette,
   Pen,
   PenTool,
+  Pipette,
+  Plus,
   Redo2,
   RotateCcw,
   Save,
   Trash2,
   Type,
   Undo2,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -47,6 +51,7 @@ import {
   INBOX_NOTEBOOK,
   type PaperStyle,
   type PenTip,
+  type SelectionMode,
 } from "@/modules/canvas/types";
 import type { Note } from "@/modules/core/types";
 import {
@@ -136,7 +141,18 @@ const HIGHLIGHTER_TIPS: Array<{
   { id: "round", label: "Ponta redonda" },
 ];
 
-type OpenMenu = "pen" | "highlighter" | "eraser" | "color" | null;
+const CUSTOM_PALETTE_KEY = "planner.canvas.customPalette.v1";
+
+const DEFAULT_CUSTOM_PALETTE = [
+  "#111827",
+  "#be123c",
+  "#0369a1",
+  "#15803d",
+  "#a16207",
+  "#6d28d9",
+];
+
+type OpenMenu = "select" | "pen" | "highlighter" | "eraser" | "color" | null;
 
 type NoteEditorProps = {
   initialNote?: Note | null;
@@ -163,6 +179,8 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
   const [future, setFuture] = useState<CanvasPage[][]>([]);
 
   const [tool, setTool] = useState<CanvasTool>("hand");
+  const [selectionMode, setSelectionMode] = useState<SelectionMode>("lasso");
+  const previousToolRef = useRef<CanvasTool>("pen");
   const [penTip, setPenTip] = useState<PenTip>("fountain");
   const [penOpacity, setPenOpacity] = useState(1);
   const [highlighterTip, setHighlighterTip] = useState<HighlighterTip>("flat");
@@ -171,12 +189,95 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
   const [eraserSize, setEraserSize] = useState(28);
   const [eraseHighlighterOnly, setEraseHighlighterOnly] = useState(false);
   const [color, setColor] = useState("#1e293b");
+  const [customColors, setCustomColors] = useState<string[]>(
+    DEFAULT_CUSTOM_PALETTE,
+  );
   const [paletteIndex, setPaletteIndex] = useState(0);
   const paletteSwipeStartXRef = useRef<number | null>(null);
   const [strokeWidth, setStrokeWidth] = useState(4);
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
+
+  const allPalettes = [
+    ...COLOR_PALETTES,
+    { id: "personalizada", label: "Personalizada", colors: customColors },
+  ];
+
+  // Hydrate custom palette from localStorage after mount to avoid SSR mismatch
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(CUSTOM_PALETTE_KEY);
+      if (!raw) {
+        return;
+      }
+      const parsed: unknown = JSON.parse(raw);
+      if (
+        Array.isArray(parsed) &&
+        parsed.length > 0 &&
+        parsed.every((v) => typeof v === "string")
+      ) {
+        setCustomColors(parsed.slice(0, 12));
+      }
+    } catch {
+      // ignore storage read error
+    }
+  }, []);
+
+  const persistCustomColors = useCallback((next: string[]) => {
+    setCustomColors(next);
+    try {
+      window.localStorage.setItem(CUSTOM_PALETTE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage write error
+    }
+  }, []);
+
+  const handleAddCustomColor = useCallback(() => {
+    const normalized = color.trim().toLowerCase();
+    if (!/^#[0-9a-f]{6}$/i.test(normalized)) {
+      toast.error("Informe uma cor hexadecimal válida (#RRGGBB).");
+      return;
+    }
+    if (customColors.some((c) => c.toLowerCase() === normalized)) {
+      toast.info("Essa cor já está na paleta personalizada.");
+      return;
+    }
+    if (customColors.length >= 12) {
+      toast.info("A paleta personalizada aceita até 12 cores.");
+      return;
+    }
+    persistCustomColors([...customColors, normalized]);
+    toast.success("Cor salva na paleta personalizada.");
+  }, [color, customColors, persistCustomColors]);
+
+  const handleRemoveCustomColor = useCallback(
+    (target: string) => {
+      if (customColors.length <= 1) {
+        return;
+      }
+      persistCustomColors(
+        customColors.filter((c) => c.toLowerCase() !== target.toLowerCase()),
+      );
+    },
+    [customColors, persistCustomColors],
+  );
+
+  const handleToggleEyedropper = () => {
+    setOpenMenu(null);
+    if (tool === "eyedropper") {
+      setTool(previousToolRef.current);
+    } else {
+      previousToolRef.current = tool;
+      setTool("eyedropper");
+    }
+  };
+
+  const handlePickColor = useCallback((hex: string) => {
+    setColor(hex);
+    setTool(previousToolRef.current);
+    toast.success(`Cor capturada: ${hex}`);
+  }, []);
 
   const [saveState, setSaveState] = useState<
     "idle" | "dirty" | "saving" | "saved"
@@ -469,19 +570,74 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
           >
             <Hand className="size-4" />
           </button>
-          <button
-            type="button"
-            title="Seleção de área"
-            aria-label="Seleção de área"
-            onClick={() => handleSimpleToolClick("select")}
-            className={`rounded-md p-1.5 transition-colors ${
-              tool === "select"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-foreground hover:bg-muted"
-            }`}
-          >
-            <BoxSelect className="size-4" />
-          </button>
+          {/* Selection dropdown (Lasso / Rect) */}
+          <div className="relative">
+            <button
+              type="button"
+              title="Seleção (laço livre ou retângulo)"
+              aria-label="Seleção"
+              onClick={() => {
+                if (tool === "select") {
+                  setOpenMenu((prev) => (prev === "select" ? null : "select"));
+                } else {
+                  setTool("select");
+                  setOpenMenu("select");
+                }
+              }}
+              className={`inline-flex items-center gap-0.5 rounded-md p-1.5 transition-colors ${
+                tool === "select"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-foreground hover:bg-muted"
+              }`}
+            >
+              {selectionMode === "lasso" ? (
+                <Lasso className="size-4" />
+              ) : (
+                <BoxSelect className="size-4" />
+              )}
+              <ChevronDown className="size-3 opacity-75" />
+            </button>
+
+            {openMenu === "select" ? (
+              <div className="absolute top-full left-0 z-40 mt-2 w-52 rounded-xl border border-border bg-popover p-2.5 shadow-xl">
+                <p className="mb-2 text-xs font-semibold text-foreground">
+                  Modo de seleção
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectionMode("lasso");
+                      setOpenMenu(null);
+                    }}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
+                      selectionMode === "lasso"
+                        ? "border-primary bg-accent text-accent-foreground"
+                        : "border-border hover:bg-muted"
+                    }`}
+                  >
+                    <Lasso className="size-3.5" />
+                    Laço
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectionMode("rect");
+                      setOpenMenu(null);
+                    }}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
+                      selectionMode === "rect"
+                        ? "border-primary bg-accent text-accent-foreground"
+                        : "border-border hover:bg-muted"
+                    }`}
+                  >
+                    <BoxSelect className="size-3.5" />
+                    Área
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
 
           {/* Pen dropdown */}
           <div className="relative">
@@ -822,9 +978,8 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
                 if (Math.abs(deltaX) >= 28) {
                   setPaletteIndex((prev) =>
                     deltaX < 0
-                      ? (prev + 1) % COLOR_PALETTES.length
-                      : (prev - 1 + COLOR_PALETTES.length) %
-                        COLOR_PALETTES.length,
+                      ? (prev + 1) % allPalettes.length
+                      : (prev - 1 + allPalettes.length) % allPalettes.length,
                   );
                 }
               }}
@@ -839,8 +994,7 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
                 onClick={() =>
                   setPaletteIndex(
                     (prev) =>
-                      (prev - 1 + COLOR_PALETTES.length) %
-                      COLOR_PALETTES.length,
+                      (prev - 1 + allPalettes.length) % allPalettes.length,
                   )
                 }
                 className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -850,22 +1004,24 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
 
               <div
                 className="flex items-center gap-1 px-0.5"
-                title={`Paleta: ${COLOR_PALETTES[paletteIndex]?.label ?? ""} (arraste ou use as setas)`}
+                title={`Paleta: ${allPalettes[paletteIndex]?.label ?? ""} (arraste ou use as setas)`}
               >
-                {(COLOR_PALETTES[paletteIndex]?.colors ?? []).map((swatch) => (
-                  <button
-                    key={swatch}
-                    type="button"
-                    aria-label={`Cor ${swatch}`}
-                    onClick={() => setColor(swatch)}
-                    className={`size-5 rounded-full border transition-transform ${
-                      color.toLowerCase() === swatch
-                        ? "scale-110 border-foreground ring-2 ring-ring/40"
-                        : "border-border"
-                    }`}
-                    style={{ backgroundColor: swatch }}
-                  />
-                ))}
+                {(allPalettes[paletteIndex]?.colors ?? [])
+                  .slice(0, 6)
+                  .map((swatch) => (
+                    <button
+                      key={swatch}
+                      type="button"
+                      aria-label={`Cor ${swatch}`}
+                      onClick={() => setColor(swatch)}
+                      className={`size-5 rounded-full border transition-transform ${
+                        color.toLowerCase() === swatch.toLowerCase()
+                          ? "scale-110 border-foreground ring-2 ring-ring/40"
+                          : "border-border"
+                      }`}
+                      style={{ backgroundColor: swatch }}
+                    />
+                  ))}
               </div>
 
               <button
@@ -873,7 +1029,7 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
                 aria-label="Próxima paleta"
                 title="Próxima paleta"
                 onClick={() =>
-                  setPaletteIndex((prev) => (prev + 1) % COLOR_PALETTES.length)
+                  setPaletteIndex((prev) => (prev + 1) % allPalettes.length)
                 }
                 className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
@@ -882,7 +1038,7 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
             </div>
 
             <div className="flex items-center gap-1">
-              {COLOR_PALETTES.map((pal, idx) => (
+              {allPalettes.map((pal, idx) => (
                 <button
                   key={pal.id}
                   type="button"
@@ -901,6 +1057,20 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
 
           <button
             type="button"
+            aria-label="Conta-gotas"
+            title="Capturar cor do canvas (conta-gotas)"
+            onClick={handleToggleEyedropper}
+            className={`inline-flex size-7 items-center justify-center rounded-full border shadow-xs transition-colors ${
+              tool === "eyedropper"
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-background text-foreground hover:bg-muted"
+            }`}
+          >
+            <Pipette className="size-3.5" />
+          </button>
+
+          <button
+            type="button"
             aria-label="Cores personalizadas"
             title="Cores personalizadas"
             onClick={() =>
@@ -915,43 +1085,75 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
           </button>
 
           {openMenu === "color" ? (
-            <div className="absolute top-full left-0 z-40 mt-2 w-60 rounded-xl border border-border bg-popover p-3 shadow-xl">
-              <div className="space-y-2.5">
-                {COLOR_PALETTES.map((pal, idx) => (
-                  <div key={pal.id}>
-                    <button
-                      type="button"
-                      onClick={() => setPaletteIndex(idx)}
-                      className={`mb-1.5 text-[11px] font-semibold transition-colors ${
-                        paletteIndex === idx
-                          ? "text-primary"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {pal.label}
-                    </button>
-                    <div className="grid grid-cols-6 gap-2">
-                      {pal.colors.map((swatch) => (
+            <div className="absolute top-full left-0 z-40 mt-2 w-64 rounded-xl border border-border bg-popover p-3 shadow-xl">
+              <div className="max-h-72 space-y-2.5 overflow-y-auto pr-0.5">
+                {allPalettes.map((pal, idx) => {
+                  const isCustom = pal.id === "personalizada";
+                  return (
+                    <div key={pal.id}>
+                      <div className="mb-1.5 flex items-center justify-between">
                         <button
-                          key={swatch}
                           type="button"
-                          aria-label={`Selecionar cor ${swatch}`}
-                          onClick={() => {
-                            setColor(swatch);
-                            setPaletteIndex(idx);
-                            setOpenMenu(null);
-                          }}
-                          className={`size-6 rounded-full border transition-transform ${
-                            color.toLowerCase() === swatch
-                              ? "scale-110 border-foreground ring-2 ring-ring/40"
-                              : "border-border/80"
+                          onClick={() => setPaletteIndex(idx)}
+                          className={`text-[11px] font-semibold transition-colors ${
+                            paletteIndex === idx
+                              ? "text-primary"
+                              : "text-muted-foreground hover:text-foreground"
                           }`}
-                          style={{ backgroundColor: swatch }}
-                        />
-                      ))}
+                        >
+                          {pal.label}
+                        </button>
+                        {isCustom ? (
+                          <button
+                            type="button"
+                            onClick={handleAddCustomColor}
+                            className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-primary hover:bg-accent"
+                            title="Salvar cor atual na paleta personalizada"
+                          >
+                            <Plus className="size-3" />
+                            Salvar cor
+                          </button>
+                        ) : null}
+                      </div>
+                      <div className="grid grid-cols-6 gap-2">
+                        {pal.colors.map((swatch) => (
+                          <div key={swatch} className="group relative">
+                            <button
+                              type="button"
+                              aria-label={`Selecionar cor ${swatch}`}
+                              onClick={() => {
+                                setColor(swatch);
+                                setPaletteIndex(idx);
+                                if (!isCustom) {
+                                  setOpenMenu(null);
+                                }
+                              }}
+                              className={`size-6 rounded-full border transition-transform ${
+                                color.toLowerCase() === swatch.toLowerCase()
+                                  ? "scale-110 border-foreground ring-2 ring-ring/40"
+                                  : "border-border/80"
+                              }`}
+                              style={{ backgroundColor: swatch }}
+                            />
+                            {isCustom && customColors.length > 1 ? (
+                              <button
+                                type="button"
+                                aria-label={`Remover cor ${swatch}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleRemoveCustomColor(swatch);
+                                }}
+                                className="absolute -top-1 -right-1 hidden size-3.5 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-xs group-hover:flex hover:text-destructive"
+                              >
+                                <X className="size-2.5" />
+                              </button>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
               <div className="mt-3 flex items-center gap-2 border-t border-border pt-2.5">
                 <label
@@ -1111,6 +1313,8 @@ export function NoteEditor({ initialNote }: NoteEditorProps) {
           onZoomChange={setZoom}
           selectedIds={selectedIds}
           onSelectIds={setSelectedIds}
+          selectionMode={selectionMode}
+          onPickColor={handlePickColor}
           onCommitPages={commitPages}
           onAutoSwitchSelect={() => setTool("select")}
         />

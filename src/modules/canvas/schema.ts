@@ -35,7 +35,15 @@ const eraserAreaElementSchema = baseElementSchema.extend({
 });
 
 const shapeElementSchema = baseElementSchema.extend({
-  type: z.enum(["rect", "ellipse", "triangle"]),
+  type: z.enum([
+    "rect",
+    "ellipse",
+    "triangle",
+    "diamond",
+    "pentagon",
+    "hexagon",
+    "star",
+  ]),
   width: z.number().finite().min(0),
   height: z.number().finite().min(0),
   stroke: z.string().max(40),
@@ -58,6 +66,7 @@ const textElementSchema = baseElementSchema.extend({
   fontSize: z.number().finite().min(8).max(160),
   fontFamily: z.string().max(80),
   fill: z.string().max(40),
+  backgroundColor: z.string().max(40).optional(),
   bold: z.boolean(),
   italic: z.boolean(),
   underline: z.boolean(),
