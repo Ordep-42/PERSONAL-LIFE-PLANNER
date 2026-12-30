@@ -1,7 +1,36 @@
 services:
+  db:
+    image: postgres:17-alpine
+    container_name: personal-life-planner-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-planner}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-planner}
+      POSTGRES_DB: ${POSTGRES_DB:-planner}
+    ports:
+      - "5432:5432"
+    volumes:
+      - planner_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U ${POSTGRES_USER:-planner} -d ${POSTGRES_DB:-planner}
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   planner:
     build: .
     container_name: personal-life-planner-v3
     ports:
       - "8080:3000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-planner}:${POSTGRES_PASSWORD:-planner}@db:5432/${POSTGRES_DB:-planner}
+      AUTH_SECRET: ${AUTH_SECRET}
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  planner_pgdata:

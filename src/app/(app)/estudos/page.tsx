@@ -1,86 +1,72 @@
-"use client";
-
-import { Check, Trash2 } from "lucide-react";
-
-import {
-  cx,
-  Empty,
-  iconButtonClass,
-  PageHeading,
-  PanelTitle,
-  surfaceClass,
-} from "@/components/ui";
+import { DeleteRecordButton } from "@/components/app/delete-record-button";
+import { EmptyState } from "@/components/app/empty-state";
+import { PageHeading } from "@/components/app/page-heading";
+import { StudyToggleButton } from "@/components/app/study-toggle-button";
+import { Card, CardContent } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import { requireUserId } from "@/modules/auth/session";
 import { findNavItem } from "@/modules/core/navigation";
-import { usePlanner } from "@/modules/core/planner-context";
 import { fmtDate } from "@/modules/core/utils";
+import { getStudiesForUser } from "@/modules/planner/queries";
 
-export default function StudiesPage() {
-  const { studies, query, openCreate, toggleStudy, remove } = usePlanner();
+import { StudyDialog } from "./study-dialog";
+
+export default async function StudiesPage() {
+  const userId = await requireUserId();
+  const studies = await getStudiesForUser(userId);
   const item = findNavItem("/estudos");
-  const matches = (text: string) =>
-    !query || text.toLocaleLowerCase().includes(query.toLocaleLowerCase());
-  const visible = studies.filter((s) => matches(`${s.title} ${s.subject}`));
+  const doneCount = studies.filter((study) => study.done).length;
 
   return (
     <div>
       <PageHeading
         title={item.label}
         description={item.description}
-        actionLabel={item.addLabel}
-        onAction={() => openCreate("study")}
+        action={<StudyDialog />}
       />
-      <section className={`${surfaceClass} p-5 sm:p-6`}>
-        <PanelTitle
-          title="Sessões de estudo"
-          sub={`${studies.filter((s) => s.done).length} concluídas de ${studies.length} sessões`}
-        />
-        {visible.map((s) => (
-          <div
-            key={s.id}
-            className="flex items-center gap-3 border-b border-[var(--app-border)] py-3 last:border-b-0"
-          >
-            <button
-              type="button"
-              aria-label={
-                s.done ? "Marcar sessão como pendente" : "Concluir sessão"
-              }
-              className={cx(
-                "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition",
-                s.done
-                  ? "border-[var(--app-primary)] bg-[var(--app-primary)] text-white"
-                  : "border-[var(--app-border)] hover:border-[var(--app-primary)]",
-              )}
-              onClick={() => toggleStudy(s.id)}
-            >
-              {s.done ? <Check size={14} /> : null}
-            </button>
-            <div className="min-w-0 flex-1">
-              <b
-                className={cx(
-                  "block truncate text-sm font-semibold text-[var(--app-text)]",
-                  s.done && "text-[var(--app-muted)] line-through",
-                )}
-              >
-                {s.title}
-              </b>
-              <span className="mt-0.5 block truncate text-xs text-[var(--app-muted)]">
-                {s.subject} · {s.kind} · {s.minutes} minutos · {fmtDate(s.date)}
-              </span>
-            </div>
-            <button
-              type="button"
-              className={iconButtonClass}
-              aria-label="Excluir sessão"
-              onClick={() => remove("studies", s.id)}
-            >
-              <Trash2 size={15} />
-            </button>
+      <Card>
+        <CardContent className="p-5 sm:p-6">
+          <div className="mb-4">
+            <h3 className="text-base font-bold tracking-tight text-foreground">
+              Sessões de estudo
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {doneCount} concluídas de {studies.length} sessões
+            </p>
           </div>
-        ))}
-        {visible.length === 0 ? (
-          <Empty text="Nenhuma sessão cadastrada." />
-        ) : null}
-      </section>
+          {studies.map((study) => (
+            <div
+              key={study.id}
+              className="flex items-center gap-3 border-b border-border py-3 last:border-b-0"
+            >
+              <StudyToggleButton studyId={study.id} done={study.done} />
+              <div className="min-w-0 flex-1">
+                <b
+                  className={cn(
+                    "block truncate text-sm font-semibold text-foreground",
+                    study.done && "text-muted-foreground line-through",
+                  )}
+                >
+                  {study.title}
+                </b>
+                <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                  {study.subject} · {study.kind} · {study.minutes} minutos ·{" "}
+                  {fmtDate(study.date)}
+                </span>
+              </div>
+              <DeleteRecordButton
+                entityKey="studies"
+                id={study.id}
+                ariaLabel="Excluir sessão"
+                title="Excluir sessão?"
+              />
+            </div>
+          ))}
+          {studies.length === 0 ? (
+            <EmptyState text="Nenhuma sessão cadastrada." />
+          ) : null}
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -1,69 +1,77 @@
-"use client";
-
-import { PageHeading, PanelTitle, surfaceClass } from "@/components/ui";
+import { PageHeading } from "@/components/app/page-heading";
+import { Card, CardContent } from "@/components/ui/card";
+import { requireUserId } from "@/modules/auth/session";
 import { findNavItem } from "@/modules/core/navigation";
-import { usePlanner } from "@/modules/core/planner-context";
 import { fmtDate, today } from "@/modules/core/utils";
+import { getPlannerSnapshot } from "@/modules/planner/queries";
 
-export default function TimelinePage() {
-  const { events, tasks, studies, notes } = usePlanner();
+export default async function TimelinePage() {
+  const userId = await requireUserId();
+  const { data } = await getPlannerSnapshot(userId);
   const item = findNavItem("/linha-do-tempo");
+
   const entries = [
-    ...events.map((e) => ({
-      key: `event-${e.id}`,
-      date: e.date,
-      title: e.title,
-      detail: `Evento · ${e.kind}`,
+    ...data.events.map((event) => ({
+      key: `event-${event.id}`,
+      date: event.date,
+      title: event.title,
+      detail: `Evento · ${event.kind}`,
     })),
-    ...tasks
-      .filter((t) => t.done)
-      .map((t) => ({
-        key: `task-${t.id}`,
-        date: t.date,
-        title: t.title,
+    ...data.tasks
+      .filter((task) => task.done)
+      .map((task) => ({
+        key: `task-${task.id}`,
+        date: task.date,
+        title: task.title,
         detail: "Tarefa concluída",
       })),
-    ...studies.map((s) => ({
-      key: `study-${s.id}`,
-      date: s.date,
-      title: s.title,
-      detail: `Estudo · ${s.subject} · ${s.minutes} min`,
+    ...data.studies.map((study) => ({
+      key: `study-${study.id}`,
+      date: study.date,
+      title: study.title,
+      detail: `Estudo · ${study.subject} · ${study.minutes} min`,
     })),
-    ...notes.map((n) => ({
-      key: `note-${n.id}`,
+    ...data.notes.map((note) => ({
+      key: `note-${note.id}`,
       date: today(),
-      title: n.title,
-      detail: `Nota · ${n.notebook}`,
+      title: note.title,
+      detail: `Nota · ${note.notebook}`,
     })),
   ].sort((a, b) => b.date.localeCompare(a.date));
 
   return (
     <div>
       <PageHeading title={item.label} description={item.description} />
-      <section className={`${surfaceClass} p-5 sm:p-6`}>
-        <PanelTitle
-          title="Histórico pessoal"
-          sub="Eventos, tarefas concluídas, sessões e notas em ordem cronológica."
-        />
-        <div className="relative space-y-5 border-l border-[var(--app-border)] pl-5">
-          {entries.map((entry) => (
-            <div key={entry.key} className="relative">
-              <i className="absolute top-1.5 -left-[25px] h-2.5 w-2.5 rounded-full border-2 border-[var(--app-surface)] bg-[var(--app-primary)]" />
-              <small className="block text-xs text-[var(--app-muted)]">
-                {fmtDate(entry.date)} · {entry.detail}
-              </small>
-              <b className="mt-0.5 block text-sm font-semibold text-[var(--app-text)]">
-                {entry.title}
-              </b>
-            </div>
-          ))}
-          {entries.length === 0 ? (
-            <p className="text-sm text-[var(--app-muted)]">
-              Nenhum registro cronológico ainda.
+      <Card>
+        <CardContent className="p-5 sm:p-6">
+          <div className="mb-4">
+            <h3 className="text-base font-bold tracking-tight text-foreground">
+              Histórico pessoal
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Eventos, tarefas concluídas, sessões e notas em ordem cronológica.
             </p>
-          ) : null}
-        </div>
-      </section>
+          </div>
+          <div className="relative space-y-5 border-l border-border pl-5">
+            {entries.map((entry) => (
+              <div key={entry.key} className="relative">
+                <i className="absolute top-1.5 -left-[25px] size-2.5 rounded-full border-2 border-card bg-primary" />
+                <small className="block text-xs text-muted-foreground">
+                  {fmtDate(entry.date)} · {entry.detail}
+                </small>
+                <b className="mt-0.5 block text-sm font-semibold text-foreground">
+                  {entry.title}
+                </b>
+              </div>
+            ))}
+            {entries.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Nenhum registro cronológico ainda.
+              </p>
+            ) : null}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
